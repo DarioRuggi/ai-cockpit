@@ -507,9 +507,10 @@ esac
 #   -r N     rounds for chat mode     (default: 3)
 #   -i TEXT  instruction for B in relay mode
 #   -t NUM   temperature              (default: 0.7)
-#   -n NUM   max tokens per reply     (default: 400)
+#   -n NUM   max tokens per reply     (default: 1500; thinking models need room)
 #   -T SECS  timeout per request      (default: 600)
-#   -q       add "/no_think" to prompts (turns off Qwen3 thinking)
+#   -q       turn thinking off for models that support it (sends
+#            chat_template_kwargs enable_thinking=false with each request)
 #   -h       this help
 #
 # Needs: bash, curl, jq, awk.
@@ -527,9 +528,10 @@ MODE="relay"
 ROUNDS=3
 INSTR="Summarize the text below in three short bullet points."
 TEMP="0.7"
-MAXTOK=400
+MAXTOK=1500
 TIMEOUT=600
 NOTHINK=0
+KWARGS="{}"
 
 usage() { sed -n '2,/^set -u/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
@@ -542,6 +544,7 @@ while getopts "a:b:m:r:i:t:n:T:qh" opt; do
   esac
 done
 shift $((OPTIND - 1))
+[ "$NOTHINK" -eq 1 ] && KWARGS='{"enable_thinking":false}'
 PROMPT="${*:-}"
 [ -n "$PROMPT" ] || usage 1
 command -v jq >/dev/null 2>&1 || { echo "jq is required (sudo nala install jq)" >&2; exit 1; }
@@ -570,18 +573,27 @@ strip_think() {
 msgs() { jq -nc --arg r "$1" --arg c "$2" '[{role:$r,content:$c}]'; }
 # add JSON ROLE TEXT -> JSON array with the message appended
 add() { printf '%s' "$1" | jq -c --arg r "$2" --arg c "$3" '. + [{role:$r,content:$c}]'; }
-# nt TEXT -> TEXT, plus /no_think when -q was given
-nt() { if [ "$NOTHINK" -eq 1 ]; then printf '%s /no_think' "$1"; else printf '%s' "$1"; fi; }
+# nt TEXT -> TEXT (kept so every prompt goes through one place; thinking is
+# switched off with a request field, not with extra words in the prompt)
+nt() { printf '%s' "$1"; }
 
 # ask URL MESSAGES_JSON -> prints the assistant reply, exit 1 on failure
 ask() {
   local body out text
-  body="$(jq -nc --argjson m "$2" --argjson t "$TEMP" --argjson n "$MAXTOK" \
-    '{model:"local",messages:$m,temperature:$t,max_tokens:$n,stream:false}')"
+  body="$(jq -nc --argjson m "$2" --argjson t "$TEMP" --argjson n "$MAXTOK" --argjson k "$KWARGS" \
+    '{model:"local",messages:$m,temperature:$t,max_tokens:$n,stream:false,chat_template_kwargs:$k}')"
   out="$(curl -sS -m "$TIMEOUT" -H 'Content-Type: application/json' -d "$body" "$1/v1/chat/completions" 2>&1)" \
     || { echo "request to $1 failed: $out" >&2; return 1; }
   text="$(printf '%s' "$out" | jq -r '.choices[0].message.content // empty' 2>/dev/null)"
-  if [ -z "$text" ]; then echo "no answer from $1: $(printf '%s' "$out" | head -c 300)" >&2; return 1; fi
+  if [ -z "$text" ]; then
+    # a thinking model can spend every token on its notes and leave the answer empty
+    if [ "$(printf '%s' "$out" | jq -r '.choices[0].finish_reason // empty' 2>/dev/null)" = "length" ]; then
+      echo "$1 ran out of tokens while thinking. Use -q to turn thinking off, or raise -n." >&2
+    else
+      echo "no answer from $1: $(printf '%s' "$out" | head -c 300)" >&2
+    fi
+    return 1
+  fi
   printf '%s\n' "$text" | strip_think
 }
 
