@@ -96,6 +96,10 @@ h4{font-size:.95rem}
 # Usage:
 #   llm_lanes.sh list                 show every preset with its lanes
 #   llm_lanes.sh start <preset>       start all lanes of a preset
+#   llm_lanes.sh custom "name|model|device|ctx|threads|extra" ...
+#                                     start your own lanes; model is a file path
+#                                     or a file-name pattern, device gpu or cpu,
+#                                     e.g. "chat|/data/m/x.gguf|gpu|8192|1|"
 #   llm_lanes.sh stop  [preset|all]   stop lanes (default: all)
 #   llm_lanes.sh status               show running lanes, health and VRAM
 #   llm_lanes.sh env                  show the settings this script uses
@@ -122,7 +126,7 @@ h4{font-size:.95rem}
 #     the GPU, so two busy GPU lanes are each slower; the gain is that both
 #     models stay loaded, not that they compute twice as fast.
 #   * CPU lanes share RAM bandwidth and the 6 cores, so keep the thread total
-#     at or below CPU_THREADS_TOTAL minus one (the GPU lanes need a core too).
+#     of all lanes (GPU lanes count 1 each) at or below CPU_THREADS_TOTAL.
 
 set -u
 
@@ -157,6 +161,12 @@ pattern_for() {
     vl7)      echo "Qwen2.5-VL-7B-Instruct*Q4_K_M*.gguf" ;;
     nomic)    echo "nomic-embed-text-v1.5*Q8_0*.gguf" ;;
     bge-m3)   echo "bge-m3*Q8_0*.gguf" ;;
+    qwen35-9b) echo "Qwen3.5-9B*Q4_K_M*.gguf" ;;
+    q3-30b)   echo "Qwen3-30B-A3B*Q4_K_M*.gguf" ;;
+    dicta-1.7b) echo "DictaLM-3.0-1.7B*Q4_K_M*.gguf" ;;
+    dicta-12b) echo "DictaLM-3.0-Nemotron-12B*Q4_K_M*.gguf" ;;
+    dicta-24b) echo "DictaLM-3.0-24B-Thinking-UD-IQ3_XXS*.gguf" ;;
+    tgemma-12b) echo "translategemma-12b*Q4_K_M*.gguf" ;;
     *)        return 1 ;;
   esac
 }
@@ -181,10 +191,14 @@ preset_desc() {
     hybrid-vision-desk)  echo "GPU+CPU: Qwen2.5-VL 7B on GPU + Qwen3 4B and BGE-M3 on CPU" ;;
     hybrid-cockpit)      echo "GPU+CPU: Qwen3 8B on GPU + Qwen3 4B and Nomic on CPU (suggested Cockpit default)" ;;
     hybrid-two-plus-two) echo "GPU+CPU: Qwen3 8B and Gemma 3 4B on GPU + Qwen3 1.7B and Nomic on CPU" ;;
+    my-chat-hebrew)      echo "GPU+CPU: Qwen3.5 9B on GPU + DictaLM 3.0 1.7B (Hebrew) on CPU" ;;
+    my-translate-hebrew) echo "GPU+CPU: translategemma 12B on GPU + DictaLM 3.0 1.7B (Hebrew) on CPU" ;;
+    my-dicta-12b)        echo "GPU+CPU: DictaLM 3.0 Nemotron 12B on GPU + DictaLM 3.0 1.7B on CPU" ;;
+    my-moe-solo)         echo "GPU+CPU: Qwen3 30B-A3B alone, experts in RAM (uses most of the CPU)" ;;
     *) return 1 ;;
   esac
 }
-PRESETS="gpu-chat-trio gpu-code-duo gpu-vision-pair gpu-small-swarm gpu-big-plus-embed cpu-tiny-trio cpu-helper-pair cpu-rag-desk hybrid-main-helper hybrid-code-helper hybrid-translator hybrid-vision-desk hybrid-cockpit hybrid-two-plus-two"
+PRESETS="gpu-chat-trio gpu-code-duo gpu-vision-pair gpu-small-swarm gpu-big-plus-embed cpu-tiny-trio cpu-helper-pair cpu-rag-desk hybrid-main-helper hybrid-code-helper hybrid-translator hybrid-vision-desk hybrid-cockpit hybrid-two-plus-two my-chat-hebrew my-translate-hebrew my-dicta-12b my-moe-solo"
 
 preset_lanes() {
   case "$1" in
@@ -238,8 +252,24 @@ preset_lanes() {
       echo "vision|g3-4b|gpu|8192|1|"
       echo "background|q3-1.7b|cpu|4096|3|"
       echo "embed|nomic|cpu|2048|2|--embeddings" ;;
+    my-chat-hebrew)
+      echo "chat|qwen35-9b|gpu|8192|1|"
+      echo "hebrew|dicta-1.7b|cpu|4096|4|" ;;
+    my-translate-hebrew)
+      echo "translate|tgemma-12b|gpu|4096|1|"
+      echo "hebrew|dicta-1.7b|cpu|4096|4|" ;;
+    my-dicta-12b)
+      echo "dicta|dicta-12b|gpu|4096|1|"
+      echo "hebrew|dicta-1.7b|cpu|4096|4|" ;;
+    my-moe-solo)
+      echo "moe|q3-30b|gpu|8192|4|--n-cpu-moe 30" ;;
     *) return 1 ;;
   esac
+}
+
+# lanes_of PRESET -> lane lines of a preset; "custom" uses $CUSTOM_LANES
+lanes_of() {
+  if [ "$1" = "custom" ]; then printf '%s\n' "${CUSTOM_LANES:-}"; else preset_lanes "$1"; fi
 }
 
 # ---------- helpers ----------
@@ -249,7 +279,9 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 # find_model KEY -> prints the first matching file path, or nothing
 find_model() {
   local pat
-  pat="$(pattern_for "$1")" || return 1
+  # a real file path is used as it is (custom lanes)
+  if [ -f "$1" ]; then echo "$1"; return 0; fi
+  pat="$(pattern_for "$1")" || pat="$1"
   find "$MODEL_DIR" -type f -iname "$pat" 2>/dev/null | sort | head -n 1
 }
 
@@ -297,14 +329,14 @@ start_lane() {
   if lane_alive "$port"; then say "  port $port already in use by a running lane, skipping $name"; return 1; fi
   file="$(find_model "$key")"
   if [ -z "$file" ]; then
-    say "  $name: no file matching '$(pattern_for "$key")' under $MODEL_DIR"; return 1
+    say "  $name: no file matching '$(pattern_for "$key" 2>/dev/null || echo "$key")' under $MODEL_DIR"; return 1
   fi
   log="$STATE_DIR/$port.log"
   # --host: listen on loopback only   -a: model alias shown in the API
   # -c: context size   -np 1: one request slot (saves KV memory)
   args=(-m "$file" --host "$HOST" --port "$port" -a "$name" -c "$ctx" -np 1)
   if [ "$dev" = "gpu" ]; then
-    args+=(-ngl 99 -t 1)
+    args+=(-ngl 99 -t "$thr")
   else
     args+=(-ngl 0 -t "$thr")
     [ "$CPU_NODEV" = "1" ] && args+=(-dev none)
@@ -349,19 +381,19 @@ cmd_list() {
 cmd_start() {
   local preset="${1:-}" line name key dev ctx thr extra gi=0 ci=0 port cputhr=0 fail=0
   [ -n "$preset" ] || die "usage: $0 start <preset>   (see: $0 list)"
-  preset_lanes "$preset" >/dev/null 2>&1 || die "unknown preset '$preset' (see: $0 list)"
+  lanes_of "$preset" 2>/dev/null | grep -q . || die "unknown preset '$preset' (see: $0 list)"
   command -v "$LLAMA_SERVER" >/dev/null 2>&1 || [ -x "$LLAMA_SERVER" ] || die "llama-server not found; set LLAMA_SERVER=/path/to/llama-server"
   [ "${ROCM:-0}" = "1" ] && export HSA_OVERRIDE_GFX_VERSION="${HSA_OVERRIDE_GFX_VERSION:-10.3.0}"
   mkdir -p "$STATE_DIR"
 
-  # check the thread budget first: cpu lane threads + 1 core for the GPU lanes
+  # check the thread budget first: threads of all lanes (a GPU lane needs at least 1)
   while IFS='|' read -r name key dev ctx thr extra; do
-    [ "$dev" = "cpu" ] && cputhr=$((cputhr + thr))
+    cputhr=$((cputhr + thr))
   done <<EOF
-$(preset_lanes "$preset")
+$(lanes_of "$preset")
 EOF
-  if [ "$cputhr" -gt $((CPU_THREADS_TOTAL - 1)) ]; then
-    say "WARNING: CPU lanes want $cputhr threads but only $((CPU_THREADS_TOTAL - 1)) are free (CPU_THREADS_TOTAL=$CPU_THREADS_TOTAL, one core is kept for the GPU)."
+  if [ "$cputhr" -gt "$CPU_THREADS_TOTAL" ]; then
+    say "WARNING: the lanes want $cputhr threads in total but CPU_THREADS_TOTAL is $CPU_THREADS_TOTAL; expect slowdowns."
   fi
 
   say "Starting preset $preset"
@@ -377,13 +409,20 @@ EOF
       fail=1
     fi
   done <<EOF
-$(preset_lanes "$preset")
+$(lanes_of "$preset")
 EOF
   write_lanes_json
   say "VRAM after:  $(vram_report)"
   say "Lane list for other programs: $LANES_JSON"
   [ "$fail" -eq 0 ] || { say "Some lanes failed. Run '$0 status' and read the logs in $STATE_DIR"; return 1; }
   cmd_status
+}
+
+# custom "name|model|device|ctx|threads|extra" ...   (model = file path or name pattern)
+cmd_custom() {
+  [ "$#" -gt 0 ] || die "usage: $0 custom 'name|/path/model.gguf|gpu|8192|1|' ['name2|...' ...]"
+  CUSTOM_LANES="$(printf '%s\n' "$@")"
+  cmd_start custom
 }
 
 cmd_stop() {
@@ -435,6 +474,7 @@ cmd_env() {
 case "${1:-}" in
   list)   cmd_list ;;
   start)  shift; cmd_start "$@" ;;
+  custom) shift; cmd_custom "$@" ;;
   stop)   shift; cmd_stop "$@" ;;
   status) cmd_status ;;
   env)    cmd_env ;;
