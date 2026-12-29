@@ -1,0 +1,1034 @@
+<title>Local AI Catalog</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: sticky search/filter bar, one card per model with collapsible Ollama vs LocalAI section, tables at the end; dark-first with light toggle */
+:root{--bg:#0e1522;--panel:#16203a;--line:#26345a;--fg:#e6ebf5;--mute:#9aa8c7;--accent:#5b9bff;--hi:#ffb347;--font-body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--font-mono:ui-monospace,"DejaVu Sans Mono",Menlo,monospace;color-scheme:dark}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f3f5fa;--panel:#fff;--line:#cfd7ea;--fg:#141b2e;--mute:#4d5b7c;--accent:#1f5fd6;--hi:#a85a00;color-scheme:light}}
+:root[data-theme="light"]{--bg:#f3f5fa;--panel:#fff;--line:#cfd7ea;--fg:#141b2e;--mute:#4d5b7c;--accent:#1f5fd6;--hi:#a85a00;color-scheme:light}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.5;padding-block:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+header{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+h1{font-size:1.4rem;margin:0;text-wrap:balance}
+.ctl{display:flex;gap:6px}
+button,select,input{font:inherit;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 10px;min-height:36px}
+input{flex:1;min-width:0}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--hi);outline-offset:2px}
+p.lead{margin:0;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.row{display:flex;gap:6px}
+.chips button[aria-pressed="true"]{border-color:var(--hi);color:var(--hi);font-weight:700}
+.chips button[aria-pressed="true"]::before{content:"✓ "}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.card h2{font-size:1.1rem;margin:0;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.fit,.chk{font-family:var(--font-mono);font-size:.78rem;border-radius:4px;padding:1px 6px}
+.fit{color:var(--hi);border:1px solid var(--hi)}
+.chk{color:var(--mute);border:1px dashed var(--mute)}
+dl{margin:0;display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:4px 10px}
+dt{color:var(--mute)} dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.mono{font-family:var(--font-mono)}
+code{font-family:var(--font-mono);font-size:.82rem;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px;overflow-wrap:anywhere}
+a.dl{color:var(--accent);font-weight:700;word-break:break-all}
+details{border-top:1px solid var(--line);padding-top:6px}
+summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:center}
+details dl{margin-top:6px}
+table{border-collapse:collapse;width:100%;font-size:.82rem;min-width:32em}
+th,td{border-bottom:1px solid var(--line);padding:6px;text-align:start;vertical-align:top}
+th{color:var(--mute)}
+.wrap>*{min-width:0}
+.wrap .wrap{width:100%;margin:0}
+.scroll{max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+h3{margin:10px 0 0;font-size:1.05rem}
+ul{margin:0;padding-inline-start:1.2em}
+footer{color:var(--mute);font-size:.85rem}
+.bar{background:var(--bg);padding-block:6px;display:flex;flex-direction:column;gap:6px}
+a.jl{color:var(--accent);border:1px solid var(--line);border-radius:6px;padding:6px 10px;min-height:36px;display:inline-flex;align-items:center;text-decoration:none;font-weight:700;background:var(--panel)}
+h4{font-size:.95rem}
+#cnt{color:var(--mute);font-size:.85rem}
+</style>
+<div class="wrap">
+<header><h1 id="t"></h1>
+<div class="ctl"><select id="lang" aria-label="Language"><option value="en">EN</option><option value="he">עברית</option><option value="es">ES</option></select><button id="th" type="button"></button></div></header>
+<p class="lead" id="lead"></p>
+<nav class="chips" id="jump"></nav>
+<div class="bar">
+<div class="row"><input id="q" type="search" autocomplete="off"><select id="sort"></select></div>
+<div class="chips" id="chips"></div><div class="chips" id="modes"></div><div id="cnt"></div></div>
+<div id="list" class="wrap"></div>
+<h3 id="spH"></h3>
+<div class="scroll"><table id="spT"></table></div>
+<h3 id="rvH"></h3>
+<div class="scroll"><table id="rvT"></table></div>
+<h3 id="qh"></h3>
+<div class="scroll"><table id="qt"></table></div>
+<h3 id="sh"></h3>
+<ul id="setup"></ul>
+<h3 id="smH"></h3>
+<div class="scroll"><table id="smT"></table></div>
+<h3 id="nfH"></h3>
+<ul id="nf"></ul>
+<h3 id="cbH"></h3>
+<p class="lead" id="cbP"></p>
+<div class="chips" id="cbChips"></div>
+<div id="cbList" class="wrap"></div>
+<h3 id="talkH"></h3>
+<div id="talkP" class="wrap"></div>
+<h3 id="scH"></h3>
+<div id="scripts" class="wrap"></div>
+<h3 id="plH"></h3>
+<p class="lead" id="plP"></p>
+<div id="plan" class="wrap"></div>
+<footer id="foot"></footer>
+</div>
+<script type="text/plain" id="src_lanes">
+#!/usr/bin/env bash
+# llm_lanes.sh - start, stop and inspect GROUPS of local models ("lanes"),
+# each lane being one llama-server process with its own port.
+#
+# A lane lives on one device:
+#   gpu lane : all layers in VRAM (-ngl 99)
+#   cpu lane : no layers in VRAM (-ngl 0), runs from RAM with N threads
+# Several lanes run at the same time, so a big model can sit in VRAM while
+# tiny models work from RAM in parallel.
+#
+# Target rig: RX 6700 12GB (RDNA2), i5-10600K (6 cores), 32GB RAM.
+# Needs: bash 3.2+, curl, a llama.cpp build with llama-server, GGUF files.
+#
+# Usage:
+#   llm_lanes.sh list                 show every preset with its lanes
+#   llm_lanes.sh start <preset>       start all lanes of a preset
+#   llm_lanes.sh stop  [preset|all]   stop lanes (default: all)
+#   llm_lanes.sh status               show running lanes, health and VRAM
+#   llm_lanes.sh env                  show the settings this script uses
+#
+# Settings (environment variables, all optional):
+#   LLAMA_SERVER   llama-server binary                 (default: llama-server)
+#   MODEL_DIR      folder searched for *.gguf files    (default: ~/models)
+#   LANES_STATE    folder for pid, log and meta files  (default: /tmp/llm_lanes)
+#   LANES_JSON     lane list for other programs, e.g. Cockpit
+#                  (default: $LANES_STATE/lanes.json)
+#   GPU_PORT0      first port for GPU lanes            (default: 8080)
+#   CPU_PORT0      first port for CPU lanes            (default: 8090)
+#   CPU_THREADS_TOTAL  physical cores you may use      (default: 6)
+#   CPU_NODEV      1 = add "-dev none" to CPU lanes so they never touch the
+#                  GPU. Set 0 if your llama-server is too old for that flag.
+#   WAIT_SECS      seconds to wait for each lane       (default: 180)
+#   ROCM           1 = export HSA_OVERRIDE_GFX_VERSION=10.3.0 (ROCm builds)
+#
+# Servers listen on 127.0.0.1 only. They have no password, so never change
+# HOST to 0.0.0.0 unless the machine sits behind a firewall you trust.
+#
+# Notes:
+#   * Two GPU lanes share the same GPU. Requests run one after another inside
+#     the GPU, so two busy GPU lanes are each slower; the gain is that both
+#     models stay loaded, not that they compute twice as fast.
+#   * CPU lanes share RAM bandwidth and the 6 cores, so keep the thread total
+#     at or below CPU_THREADS_TOTAL minus one (the GPU lanes need a core too).
+
+set -u
+
+# ---------- settings ----------
+LLAMA_SERVER="${LLAMA_SERVER:-llama-server}"
+MODEL_DIR="${MODEL_DIR:-$HOME/models}"
+STATE_DIR="${LANES_STATE:-/tmp/llm_lanes}"
+LANES_JSON="${LANES_JSON:-$STATE_DIR/lanes.json}"
+GPU_PORT0="${GPU_PORT0:-8080}"
+CPU_PORT0="${CPU_PORT0:-8090}"
+CPU_THREADS_TOTAL="${CPU_THREADS_TOTAL:-6}"
+CPU_NODEV="${CPU_NODEV:-1}"
+WAIT_SECS="${WAIT_SECS:-180}"
+HOST="127.0.0.1"
+
+# ---------- model catalogue ----------
+# A model KEY maps to a file-name pattern searched (case-insensitively, any
+# sub-folder) under MODEL_DIR. Edit the patterns to match your downloads.
+pattern_for() {
+  case "$1" in
+    q3-14b)   echo "Qwen3-14B*Q4_K_M*.gguf" ;;
+    q3-8b)    echo "Qwen3-8B*Q4_K_M*.gguf" ;;
+    q3-4b)    echo "Qwen3-4B-Instruct-2507*Q4_K_M*.gguf" ;;
+    q3-1.7b)  echo "Qwen3-1.7B*Q4_K_M*.gguf" ;;
+    g3-12b)   echo "gemma-3-12b-it*q4_0*.gguf" ;;
+    g3-4b)    echo "gemma-3-4b-it*Q4_K_M*.gguf" ;;
+    g3-1b)    echo "gemma-3-1b-it*Q4_K_M*.gguf" ;;
+    coder14)  echo "Qwen2.5-Coder-14B-Instruct*Q4_K_M*.gguf" ;;
+    coder7)   echo "Qwen2.5-Coder-7B-Instruct*Q4_K_M*.gguf" ;;
+    l32-3b)   echo "Llama-3.2-3B-Instruct*Q4_K_M*.gguf" ;;
+    l32-1b)   echo "Llama-3.2-1B-Instruct*Q4_K_M*.gguf" ;;
+    vl7)      echo "Qwen2.5-VL-7B-Instruct*Q4_K_M*.gguf" ;;
+    nomic)    echo "nomic-embed-text-v1.5*Q8_0*.gguf" ;;
+    bge-m3)   echo "bge-m3*Q8_0*.gguf" ;;
+    *)        return 1 ;;
+  esac
+}
+
+# ---------- presets ----------
+# One lane per line:  name|model-key|device|context|cpu-threads|extra-args
+#   device = gpu or cpu;  cpu-threads is used by cpu lanes (gpu lanes use 1).
+#   Roles are only names; Cockpit and llm_duo.sh pick lanes by name.
+preset_desc() {
+  case "$1" in
+    gpu-chat-trio)       echo "GPU only: Qwen3 8B chat + Qwen3 4B helper + Nomic embeddings (about 9.8 GB VRAM)" ;;
+    gpu-code-duo)        echo "GPU only: Qwen2.5-Coder 7B + Gemma 3 4B chat/vision + Nomic (about 9.3 GB VRAM)" ;;
+    gpu-vision-pair)     echo "GPU only: Qwen2.5-VL 7B vision + Qwen3 4B chat (about 10 GB VRAM, tight)" ;;
+    gpu-small-swarm)     echo "GPU only: Qwen3 4B + Gemma 3 4B + Llama 3.2 3B, three voices (about 9.3 GB VRAM)" ;;
+    gpu-big-plus-embed)  echo "GPU only: Qwen3 14B + Nomic embeddings (about 10.4 GB VRAM, tight)" ;;
+    cpu-tiny-trio)       echo "CPU only: Qwen3 1.7B + Gemma 3 1B + Nomic (about 3 GB RAM)" ;;
+    cpu-helper-pair)     echo "CPU only: Qwen3 4B + Llama 3.2 1B (about 4 GB RAM)" ;;
+    cpu-rag-desk)        echo "CPU only: BGE-M3 multilingual embeddings + Qwen3 4B answers (about 4 GB RAM)" ;;
+    hybrid-main-helper)  echo "GPU+CPU: Qwen3 14B on GPU + Qwen3 4B on CPU" ;;
+    hybrid-code-helper)  echo "GPU+CPU: Qwen2.5-Coder 14B on GPU + Llama 3.2 3B on CPU" ;;
+    hybrid-translator)   echo "GPU+CPU: Gemma 3 12B QAT on GPU + Gemma 3 1B on CPU" ;;
+    hybrid-vision-desk)  echo "GPU+CPU: Qwen2.5-VL 7B on GPU + Qwen3 4B and BGE-M3 on CPU" ;;
+    hybrid-cockpit)      echo "GPU+CPU: Qwen3 8B on GPU + Qwen3 4B and Nomic on CPU (suggested Cockpit default)" ;;
+    hybrid-two-plus-two) echo "GPU+CPU: Qwen3 8B and Gemma 3 4B on GPU + Qwen3 1.7B and Nomic on CPU" ;;
+    *) return 1 ;;
+  esac
+}
+PRESETS="gpu-chat-trio gpu-code-duo gpu-vision-pair gpu-small-swarm gpu-big-plus-embed cpu-tiny-trio cpu-helper-pair cpu-rag-desk hybrid-main-helper hybrid-code-helper hybrid-translator hybrid-vision-desk hybrid-cockpit hybrid-two-plus-two"
+
+preset_lanes() {
+  case "$1" in
+    gpu-chat-trio)
+      echo "chat|q3-8b|gpu|4096|1|"
+      echo "helper|q3-4b|gpu|4096|1|"
+      echo "embed|nomic|gpu|2048|1|--embeddings" ;;
+    gpu-code-duo)
+      echo "code|coder7|gpu|8192|1|"
+      echo "chat|g3-4b|gpu|8192|1|"
+      echo "embed|nomic|gpu|2048|1|--embeddings" ;;
+    gpu-vision-pair)
+      echo "vision|vl7|gpu|4096|1|"
+      echo "chat|q3-4b|gpu|4096|1|" ;;
+    gpu-small-swarm)
+      echo "qwen|q3-4b|gpu|4096|1|"
+      echo "gemma|g3-4b|gpu|4096|1|"
+      echo "llama|l32-3b|gpu|4096|1|" ;;
+    gpu-big-plus-embed)
+      echo "chat|q3-14b|gpu|4096|1|"
+      echo "embed|nomic|gpu|2048|1|--embeddings" ;;
+    cpu-tiny-trio)
+      echo "qwen|q3-1.7b|cpu|4096|2|"
+      echo "gemma|g3-1b|cpu|4096|2|"
+      echo "embed|nomic|cpu|2048|2|--embeddings" ;;
+    cpu-helper-pair)
+      echo "helper|q3-4b|cpu|8192|4|"
+      echo "tiny|l32-1b|cpu|4096|2|" ;;
+    cpu-rag-desk)
+      echo "embed|bge-m3|cpu|4096|2|--embeddings"
+      echo "answer|q3-4b|cpu|8192|4|" ;;
+    hybrid-main-helper)
+      echo "main|q3-14b|gpu|6144|1|"
+      echo "helper|q3-4b|cpu|8192|5|" ;;
+    hybrid-code-helper)
+      echo "code|coder14|gpu|4096|1|"
+      echo "helper|l32-3b|cpu|8192|5|" ;;
+    hybrid-translator)
+      echo "translate|g3-12b|gpu|4096|1|"
+      echo "quick|g3-1b|cpu|4096|4|" ;;
+    hybrid-vision-desk)
+      echo "vision|vl7|gpu|4096|1|"
+      echo "helper|q3-4b|cpu|8192|3|"
+      echo "embed|bge-m3|cpu|4096|2|--embeddings" ;;
+    hybrid-cockpit)
+      echo "chat|q3-8b|gpu|16384|1|"
+      echo "background|q3-4b|cpu|8192|4|"
+      echo "embed|nomic|cpu|2048|1|--embeddings" ;;
+    hybrid-two-plus-two)
+      echo "chat|q3-8b|gpu|8192|1|"
+      echo "vision|g3-4b|gpu|8192|1|"
+      echo "background|q3-1.7b|cpu|4096|3|"
+      echo "embed|nomic|cpu|2048|2|--embeddings" ;;
+    *) return 1 ;;
+  esac
+}
+
+# ---------- helpers ----------
+say() { printf '%s\n' "$*"; }
+die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+
+# find_model KEY -> prints the first matching file path, or nothing
+find_model() {
+  local pat
+  pat="$(pattern_for "$1")" || return 1
+  find "$MODEL_DIR" -type f -iname "$pat" 2>/dev/null | sort | head -n 1
+}
+
+# VRAM report from the kernel (AMD): "used/total MiB", or "unknown"
+vram_report() {
+  local d t u
+  for d in /sys/class/drm/card*/device; do
+    if [ -r "$d/mem_info_vram_total" ] && [ -r "$d/mem_info_vram_used" ]; then
+      t=$(cat "$d/mem_info_vram_total"); u=$(cat "$d/mem_info_vram_used")
+      echo "$((u / 1048576))/$((t / 1048576)) MiB"; return 0
+    fi
+  done
+  echo "unknown"
+}
+
+# is_up PORT -> succeeds when llama-server answers /health with success
+is_up() { curl -sf -m 2 "http://$HOST:$1/health" >/dev/null 2>&1; }
+
+# lane_alive PORT -> succeeds when the recorded process still exists
+lane_alive() {
+  local pf="$STATE_DIR/$1.pid"
+  [ -f "$pf" ] && kill -0 "$(cat "$pf")" 2>/dev/null
+}
+
+# write_lanes_json: rebuild the list other programs read
+write_lanes_json() {
+  local first=1 m
+  mkdir -p "$STATE_DIR"
+  { printf '[\n'
+    for m in "$STATE_DIR"/*.meta; do
+      [ -e "$m" ] || continue
+      local p; p="$(basename "$m" .meta)"
+      lane_alive "$p" || continue
+      [ "$first" -eq 1 ] || printf ',\n'
+      first=0; cat "$m"
+    done
+    printf '\n]\n'
+  } > "$LANES_JSON.tmp" && mv "$LANES_JSON.tmp" "$LANES_JSON"
+}
+
+# start_lane PRESET NAME KEY DEVICE CTX THREADS EXTRA PORT
+start_lane() {
+  local preset="$1" name="$2" key="$3" dev="$4" ctx="$5" thr="$6" extra="$7" port="$8"
+  local file mm log args
+  if lane_alive "$port"; then say "  port $port already in use by a running lane, skipping $name"; return 1; fi
+  file="$(find_model "$key")"
+  if [ -z "$file" ]; then
+    say "  $name: no file matching '$(pattern_for "$key")' under $MODEL_DIR"; return 1
+  fi
+  log="$STATE_DIR/$port.log"
+  # --host: listen on loopback only   -a: model alias shown in the API
+  # -c: context size   -np 1: one request slot (saves KV memory)
+  args=(-m "$file" --host "$HOST" --port "$port" -a "$name" -c "$ctx" -np 1)
+  if [ "$dev" = "gpu" ]; then
+    args+=(-ngl 99 -t 1)
+  else
+    args+=(-ngl 0 -t "$thr")
+    [ "$CPU_NODEV" = "1" ] && args+=(-dev none)
+  fi
+  # vision model: find the matching mmproj file next to the models
+  if [ "$key" = "vl7" ]; then
+    mm="$(find "$MODEL_DIR" -type f -iname 'mmproj*VL*7B*.gguf' 2>/dev/null | sort | head -n 1)"
+    if [ -n "$mm" ]; then args+=(--mmproj "$mm"); else say "  $name: mmproj file not found, vision input will not work"; fi
+  fi
+  # extra arguments (word-split on purpose, they are simple flags)
+  # shellcheck disable=SC2206
+  [ -n "$extra" ] && args+=($extra)
+
+  say "  starting $name ($dev) on port $port: $(basename "$file")"
+  nohup "$LLAMA_SERVER" "${args[@]}" > "$log" 2>&1 &
+  echo $! > "$STATE_DIR/$port.pid"
+  # meta line used by write_lanes_json (one JSON object, no trailing newline needed)
+  printf '  {"name":"%s","preset":"%s","model":"%s","device":"%s","port":%s,"base_url":"http://%s:%s","style":"openai","context":%s,"pid":%s}\n' \
+    "$name" "$preset" "$(basename "$file")" "$dev" "$port" "$HOST" "$port" "$ctx" "$(cat "$STATE_DIR/$port.pid")" > "$STATE_DIR/$port.meta"
+  return 0
+}
+
+# wait_lane PORT NAME -> wait until the server is ready or has died
+wait_lane() {
+  local port="$1" name="$2" i=0
+  while [ "$i" -lt "$WAIT_SECS" ]; do
+    is_up "$port" && { say "  $name ready"; return 0; }
+    lane_alive "$port" || { say "  $name stopped early. Last log lines:"; tail -n 5 "$STATE_DIR/$port.log" | sed 's/^/    /'; [ "$CPU_NODEV" = "1" ] && say "    (if the error mentions -dev, run again with CPU_NODEV=0)"; return 1; }
+    sleep 1; i=$((i + 1))
+  done
+  say "  $name did not answer within ${WAIT_SECS}s (see $STATE_DIR/$port.log)"; return 1
+}
+
+# ---------- commands ----------
+cmd_list() {
+  local p
+  for p in $PRESETS; do
+    say "$p"; say "    $(preset_desc "$p")"
+  done
+}
+
+cmd_start() {
+  local preset="${1:-}" line name key dev ctx thr extra gi=0 ci=0 port cputhr=0 fail=0
+  [ -n "$preset" ] || die "usage: $0 start <preset>   (see: $0 list)"
+  preset_lanes "$preset" >/dev/null 2>&1 || die "unknown preset '$preset' (see: $0 list)"
+  command -v "$LLAMA_SERVER" >/dev/null 2>&1 || [ -x "$LLAMA_SERVER" ] || die "llama-server not found; set LLAMA_SERVER=/path/to/llama-server"
+  [ "${ROCM:-0}" = "1" ] && export HSA_OVERRIDE_GFX_VERSION="${HSA_OVERRIDE_GFX_VERSION:-10.3.0}"
+  mkdir -p "$STATE_DIR"
+
+  # check the thread budget first: cpu lane threads + 1 core for the GPU lanes
+  while IFS='|' read -r name key dev ctx thr extra; do
+    [ "$dev" = "cpu" ] && cputhr=$((cputhr + thr))
+  done <<EOF
+$(preset_lanes "$preset")
+EOF
+  if [ "$cputhr" -gt $((CPU_THREADS_TOTAL - 1)) ]; then
+    say "WARNING: CPU lanes want $cputhr threads but only $((CPU_THREADS_TOTAL - 1)) are free (CPU_THREADS_TOTAL=$CPU_THREADS_TOTAL, one core is kept for the GPU)."
+  fi
+
+  say "Starting preset $preset"
+  say "VRAM before: $(vram_report)"
+  local ports=""
+  while IFS='|' read -r name key dev ctx thr extra; do
+    if [ "$dev" = "gpu" ]; then port=$((GPU_PORT0 + gi)); gi=$((gi + 1))
+    else port=$((CPU_PORT0 + ci)); ci=$((ci + 1)); fi
+    # load the lanes one by one so the VRAM peaks do not add up
+    if start_lane "$preset" "$name" "$key" "$dev" "$ctx" "$thr" "$extra" "$port"; then
+      wait_lane "$port" "$name" || fail=1
+    else
+      fail=1
+    fi
+  done <<EOF
+$(preset_lanes "$preset")
+EOF
+  write_lanes_json
+  say "VRAM after:  $(vram_report)"
+  say "Lane list for other programs: $LANES_JSON"
+  [ "$fail" -eq 0 ] || { say "Some lanes failed. Run '$0 status' and read the logs in $STATE_DIR"; return 1; }
+  cmd_status
+}
+
+cmd_stop() {
+  local what="${1:-all}" m port pid name preset
+  [ -d "$STATE_DIR" ] || { say "nothing running"; return 0; }
+  for m in "$STATE_DIR"/*.meta; do
+    [ -e "$m" ] || continue
+    port="$(basename "$m" .meta)"
+    preset="$(sed -n 's/.*"preset":"\([^"]*\)".*/\1/p' "$m")"
+    name="$(sed -n 's/.*"name":"\([^"]*\)".*/\1/p' "$m")"
+    if [ "$what" != "all" ] && [ "$what" != "$preset" ]; then continue; fi
+    if lane_alive "$port"; then
+      pid="$(cat "$STATE_DIR/$port.pid")"
+      kill "$pid" 2>/dev/null
+      say "stopped $name (port $port, pid $pid)"
+    fi
+    rm -f "$STATE_DIR/$port.pid" "$STATE_DIR/$port.meta"
+  done
+  write_lanes_json
+  say "VRAM now: $(vram_report)"
+}
+
+cmd_status() {
+  local m port name dev model health found=0
+  [ -d "$STATE_DIR" ] || { say "no lanes"; return 0; }
+  printf '%-12s %-5s %-6s %-9s %s\n' NAME DEV PORT HEALTH MODEL
+  for m in "$STATE_DIR"/*.meta; do
+    [ -e "$m" ] || continue
+    port="$(basename "$m" .meta)"
+    name="$(sed -n 's/.*"name":"\([^"]*\)".*/\1/p' "$m")"
+    dev="$(sed -n 's/.*"device":"\([^"]*\)".*/\1/p' "$m")"
+    model="$(sed -n 's/.*"model":"\([^"]*\)".*/\1/p' "$m")"
+    if lane_alive "$port"; then
+      if is_up "$port"; then health="ready"; else health="loading"; fi
+    else health="dead"; fi
+    printf '%-12s %-5s %-6s %-9s %s\n' "$name" "$dev" "$port" "$health" "$model"
+    found=1
+  done
+  [ "$found" -eq 1 ] || say "(no lanes running)"
+  say "VRAM: $(vram_report)"
+}
+
+cmd_env() {
+  say "LLAMA_SERVER=$LLAMA_SERVER"; say "MODEL_DIR=$MODEL_DIR"; say "LANES_STATE=$STATE_DIR"
+  say "LANES_JSON=$LANES_JSON"; say "GPU_PORT0=$GPU_PORT0  CPU_PORT0=$CPU_PORT0"
+  say "CPU_THREADS_TOTAL=$CPU_THREADS_TOTAL  CPU_NODEV=$CPU_NODEV  WAIT_SECS=$WAIT_SECS"
+}
+
+case "${1:-}" in
+  list)   cmd_list ;;
+  start)  shift; cmd_start "$@" ;;
+  stop)   shift; cmd_stop "$@" ;;
+  status) cmd_status ;;
+  env)    cmd_env ;;
+  *)      sed -n '2,/^set -u/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac
+</script>
+<script type="text/plain" id="src_duo">
+#!/usr/bin/env bash
+# llm_duo.sh - make two local models work together.
+#
+# The models never talk to each other directly. This script sits between
+# them: it takes the answer of one server and sends it to the other one as
+# a new request. Both servers must speak the OpenAI chat API, which is what
+# llama-server (see llm_lanes.sh), LocalAI and Ollama's /v1 endpoint do.
+#
+# Usage:
+#   llm_duo.sh [options] "your question or topic"
+#
+# Modes (-m):
+#   relay   A answers, B post-processes A's answer (default instruction:
+#           summarize in three bullets; change it with -i).
+#   review  A answers, B reviews the answer for mistakes, A rewrites it.
+#           Good pair: big model on the GPU as A, small CPU model as B.
+#   chat    A and B talk to each other about the topic for -r rounds.
+#
+# Options:
+#   -a URL   server for model A       (default: http://127.0.0.1:8080)
+#   -b URL   server for model B       (default: http://127.0.0.1:8090)
+#   -m MODE  relay | review | chat    (default: relay)
+#   -r N     rounds for chat mode     (default: 3)
+#   -i TEXT  instruction for B in relay mode
+#   -t NUM   temperature              (default: 0.7)
+#   -n NUM   max tokens per reply     (default: 400)
+#   -T SECS  timeout per request      (default: 600)
+#   -q       add "/no_think" to prompts (turns off Qwen3 thinking)
+#   -h       this help
+#
+# Needs: bash, curl, jq, awk.
+#
+# Examples:
+#   llm_duo.sh -m review "Explain what a mutex is in two paragraphs."
+#   llm_duo.sh -m chat -r 4 "Should a hobby project use a database or plain files?"
+#   llm_duo.sh -m relay -i "Translate to Spanish." "Write a short welcome note."
+
+set -u
+
+A_URL="http://127.0.0.1:8080"
+B_URL="http://127.0.0.1:8090"
+MODE="relay"
+ROUNDS=3
+INSTR="Summarize the text below in three short bullet points."
+TEMP="0.7"
+MAXTOK=400
+TIMEOUT=600
+NOTHINK=0
+
+usage() { sed -n '2,/^set -u/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+
+while getopts "a:b:m:r:i:t:n:T:qh" opt; do
+  case "$opt" in
+    a) A_URL="$OPTARG" ;;  b) B_URL="$OPTARG" ;;  m) MODE="$OPTARG" ;;
+    r) ROUNDS="$OPTARG" ;; i) INSTR="$OPTARG" ;;   t) TEMP="$OPTARG" ;;
+    n) MAXTOK="$OPTARG" ;; T) TIMEOUT="$OPTARG" ;; q) NOTHINK=1 ;;
+    h) usage 0 ;;          *) usage 1 ;;
+  esac
+done
+shift $((OPTIND - 1))
+PROMPT="${*:-}"
+[ -n "$PROMPT" ] || usage 1
+command -v jq >/dev/null 2>&1 || { echo "jq is required (sudo nala install jq)" >&2; exit 1; }
+
+# strip_think: remove <think> ... </think> blocks (also across lines) and
+# leading blank lines, so reasoning models do not leak their notes.
+strip_think() {
+  awk '
+    { line = $0
+      while (1) {
+        if (skip) {
+          i = index(line, "</think>")
+          if (i == 0) { line = ""; break }
+          line = substr(line, i + 8); skip = 0
+        } else {
+          i = index(line, "<think>")
+          if (i == 0) break
+          out = out substr(line, 1, i - 1); line = substr(line, i + 7); skip = 1
+        }
+      }
+      print out line; out = ""
+    }' | sed '/./,$!d'
+}
+
+# msgs ROLE TEXT -> JSON array with one message
+msgs() { jq -nc --arg r "$1" --arg c "$2" '[{role:$r,content:$c}]'; }
+# add JSON ROLE TEXT -> JSON array with the message appended
+add() { printf '%s' "$1" | jq -c --arg r "$2" --arg c "$3" '. + [{role:$r,content:$c}]'; }
+# nt TEXT -> TEXT, plus /no_think when -q was given
+nt() { if [ "$NOTHINK" -eq 1 ]; then printf '%s /no_think' "$1"; else printf '%s' "$1"; fi; }
+
+# ask URL MESSAGES_JSON -> prints the assistant reply, exit 1 on failure
+ask() {
+  local body out text
+  body="$(jq -nc --argjson m "$2" --argjson t "$TEMP" --argjson n "$MAXTOK" \
+    '{model:"local",messages:$m,temperature:$t,max_tokens:$n,stream:false}')"
+  out="$(curl -sS -m "$TIMEOUT" -H 'Content-Type: application/json' -d "$body" "$1/v1/chat/completions" 2>&1)" \
+    || { echo "request to $1 failed: $out" >&2; return 1; }
+  text="$(printf '%s' "$out" | jq -r '.choices[0].message.content // empty' 2>/dev/null)"
+  if [ -z "$text" ]; then echo "no answer from $1: $(printf '%s' "$out" | head -c 300)" >&2; return 1; fi
+  printf '%s\n' "$text" | strip_think
+}
+
+hr() { printf '\n===== %s =====\n' "$1"; }
+
+case "$MODE" in
+  relay)
+    hr "A"; ANS="$(ask "$A_URL" "$(msgs user "$(nt "$PROMPT")")")" || exit 1; echo "$ANS"
+    hr "B ($INSTR)"
+    M="$(msgs system "$INSTR")"; M="$(add "$M" user "$(nt "$ANS")")"
+    ask "$B_URL" "$M" || exit 1
+    ;;
+  review)
+    hr "A: first answer"; ANS="$(ask "$A_URL" "$(msgs user "$(nt "$PROMPT")")")" || exit 1; echo "$ANS"
+    hr "B: review"
+    M="$(msgs system "You are a strict reviewer. List concrete mistakes, gaps or unclear parts of the answer. Be brief. If it is fine, say OK.")"
+    M="$(add "$M" user "$(nt "Question: $PROMPT
+
+Answer: $ANS")")"
+    REV="$(ask "$B_URL" "$M")" || exit 1; echo "$REV"
+    hr "A: revised answer"
+    M="$(msgs user "$(nt "$PROMPT")")"; M="$(add "$M" assistant "$ANS")"
+    M="$(add "$M" user "$(nt "A reviewer wrote this feedback:
+$REV
+
+Rewrite your answer and fix the problems. If the feedback says OK, repeat your answer.")")"
+    ask "$A_URL" "$M" || exit 1
+    ;;
+  chat)
+    # each side keeps its own history; A speaks first
+    HA="$(msgs system "You are Alice. You are talking with Bob about a topic. Reply in at most four sentences and move the discussion forward.")"
+    HB="$(msgs system "You are Bob. You are talking with Alice about a topic. Reply in at most four sentences and move the discussion forward.")"
+    HA="$(add "$HA" user "$(nt "Topic: $PROMPT. Please start the conversation.")")"
+    r=1
+    while [ "$r" -le "$ROUNDS" ]; do
+      hr "Round $r - A"; a="$(ask "$A_URL" "$HA")" || exit 1; echo "$a"
+      HA="$(add "$HA" assistant "$a")"; HB="$(add "$HB" user "$(nt "$a")")"
+      hr "Round $r - B"; b="$(ask "$B_URL" "$HB")" || exit 1; echo "$b"
+      HB="$(add "$HB" assistant "$b")"; HA="$(add "$HA" user "$(nt "$b")")"
+      r=$((r + 1))
+    done
+    ;;
+  *) echo "unknown mode '$MODE'" >&2; usage 1 ;;
+esac
+</script>
+<script type="text/plain" id="src_bench">
+#!/usr/bin/env bash
+# llm_bench.sh - measure real tokens/s of GGUF models with llama-bench
+# in three modes: GPU only, GPU+CPU hybrid, CPU only.
+#
+# Target rig: RX 6700 12GB (RDNA2), i5-10600K (6 cores), 32GB RAM.
+# Works on any Linux/macOS box that has a llama.cpp build.
+#
+# Usage:
+#   llm_bench.sh [options] model1.gguf [model2.gguf ...]
+#   llm_bench.sh [options] -d /path/to/models        (benchmarks every *.gguf)
+#
+# Options:
+#   -b PATH   llama-bench binary (default: llama-bench from PATH)
+#   -d DIR    benchmark every *.gguf found in DIR (not recursive)
+#   -M LIST   modes to run, comma separated: gpu,hybrid,cpu  (default: gpu,hybrid,cpu)
+#   -H LIST   -ngl values for hybrid mode on dense models (default: 16,24)
+#   -E LIST   --n-cpu-moe values for hybrid mode on MoE models (default: 20,30)
+#             A model counts as MoE when its file name contains "A3B", "A22B",
+#             "MoE", "gpt-oss" or "Mixtral" (override with the -x flag).
+#   -x        treat ALL models as MoE in hybrid mode
+#   -t N      CPU threads for cpu/hybrid modes (default: 6 = physical cores)
+#   -p N      prompt tokens to process, measures prompt speed "pp" (default: 512)
+#   -n N      tokens to generate, measures generation speed "tg" (default: 128)
+#   -r N      repetitions per test, results are averaged (default: 3)
+#   -o DIR    output directory (default: ./llm_bench_results)
+#   -y        dry run: only print the commands
+#   -h        this help
+#
+# Output: one CSV per model and mode, plus a summary table (summary.txt)
+# whose "tg" column is the tokens/s number used in the model list page.
+#
+# Tips:
+#   * Close browsers and games first; VRAM and RAM bandwidth are shared.
+#   * Vulkan build needs no setup. For a ROCm build on RX 6700 (gfx1031) run:
+#         export HSA_OVERRIDE_GFX_VERSION=10.3.0
+#     (this script exports it when ROCM=1 is set in the environment).
+
+set -u   # error on unset variables; we deliberately do NOT use set -e so one
+         # failing model (e.g. out of memory) does not stop the whole run.
+
+# ---------- defaults ----------
+BENCH="llama-bench"
+MODELS=()
+MODES="gpu,hybrid,cpu"
+NGL_LIST="16,24"
+MOE_LIST="20,30"
+FORCE_MOE=0
+THREADS=6
+PP=512
+TG=128
+REPS=3
+OUT="./llm_bench_results"
+DRY=0
+
+# print the comment block at the top of this file as help text
+usage() { sed -n '2,/^set -u/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+
+# ---------- parse options ----------
+while getopts "b:d:M:H:E:xt:p:n:r:o:yh" opt; do
+  case "$opt" in
+    b) BENCH="$OPTARG" ;;
+    d) for f in "$OPTARG"/*.gguf; do [ -e "$f" ] && MODELS+=("$f"); done ;;
+    M) MODES="$OPTARG" ;;
+    H) NGL_LIST="$OPTARG" ;;
+    E) MOE_LIST="$OPTARG" ;;
+    x) FORCE_MOE=1 ;;
+    t) THREADS="$OPTARG" ;;
+    p) PP="$OPTARG" ;;
+    n) TG="$OPTARG" ;;
+    r) REPS="$OPTARG" ;;
+    o) OUT="$OPTARG" ;;
+    y) DRY=1 ;;
+    h) usage 0 ;;
+    *) usage 1 ;;
+  esac
+done
+shift $((OPTIND - 1))
+MODELS+=("$@")   # any remaining arguments are model files
+
+# ---------- checks ----------
+if [ "${#MODELS[@]}" -eq 0 ]; then
+  echo "No models given. Use -h for help." >&2; exit 1
+fi
+if [ "$DRY" -eq 0 ] && ! command -v "$BENCH" >/dev/null 2>&1 && [ ! -x "$BENCH" ]; then
+  echo "llama-bench not found. Build llama.cpp or pass -b /path/to/llama-bench" >&2; exit 1
+fi
+# RDNA2 fix for ROCm builds; harmless for Vulkan builds
+[ "${ROCM:-0}" = "1" ] && export HSA_OVERRIDE_GFX_VERSION="${HSA_OVERRIDE_GFX_VERSION:-10.3.0}"
+
+mkdir -p "$OUT"
+SUMMARY="$OUT/summary.txt"
+RAW="$OUT/summary.tsv"
+: > "$RAW"
+
+is_moe() {  # $1 = model file name; succeeds when it looks like a MoE model
+  [ "$FORCE_MOE" -eq 1 ] && return 0
+  case "$(basename "$1" | tr '[:upper:]' '[:lower:]')" in
+    *a3b*|*a22b*|*moe*|*gpt-oss*|*mixtral*) return 0 ;;
+  esac
+  return 1
+}
+
+# run_one MODEL MODE LABEL  EXTRA_ARGS...
+# Runs llama-bench once and appends pp/tg averages to the raw table.
+run_one() {
+  local model="$1" mode="$2" label="$3"; shift 3
+  local base csv
+  base="$(basename "$model" .gguf)"
+  csv="$OUT/${base}.${mode}.${label}.csv"
+  # -o csv : machine-readable output   -fa 1 : flash attention (saves VRAM)
+  local cmd=("$BENCH" -m "$model" -p "$PP" -n "$TG" -r "$REPS" -fa 1 -o csv "$@")
+  echo ">>> $base | $mode | $label"
+  echo "    ${cmd[*]}"
+  [ "$DRY" -eq 1 ] && return 0
+  if ! "${cmd[@]}" > "$csv" 2> "$csv.err"; then
+    echo "    FAILED (see $csv.err), probably out of memory"
+    printf '%s\t%s\t%s\t%s\t%s\n' "$base" "$mode" "$label" "fail" "fail" >> "$RAW"
+    return 1
+  fi
+  # Parse the CSV by header names (column order changes between versions).
+  # Fields are quoted, so strip quotes first. avg_ts = average tokens/s.
+  awk -F',' -v b="$base" -v m="$mode" -v l="$label" '
+    NR==1 { gsub(/"/,""); for (i=1;i<=NF;i++) col[$i]=i; next }
+    { gsub(/"/,"");
+      np=$(col["n_prompt"]); ng=$(col["n_gen"]); ts=$(col["avg_ts"])
+      if (np>0 && ng==0) pp=ts; if (ng>0 && np==0) tg=ts }
+    END { printf "%s\t%s\t%s\t%.1f\t%.1f\n", b, m, l, pp, tg }
+  ' "$csv" >> "$RAW"
+}
+
+# ---------- main loop ----------
+for model in "${MODELS[@]}"; do
+  [ -f "$model" ] || { echo "skip: $model not found"; continue; }
+  IFS=',' read -ra MODE_ARR <<< "$MODES"
+  for mode in "${MODE_ARR[@]}"; do
+    case "$mode" in
+      gpu)
+        # every layer on the GPU (-ngl 99). Fails if the model + context
+        # does not fit in 12GB; that is itself a useful result.
+        run_one "$model" gpu "ngl99" -ngl 99 ;;
+      cpu)
+        # no layers on the GPU, N physical-core threads
+        run_one "$model" cpu "t${THREADS}" -ngl 0 -t "$THREADS" ;;
+      hybrid)
+        if is_moe "$model"; then
+          # MoE: attention on GPU, first N layers' experts kept in RAM
+          IFS=',' read -ra L <<< "$MOE_LIST"
+          for n in "${L[@]}"; do
+            run_one "$model" hybrid "moe${n}" -ngl 99 -ncmoe "$n" -t "$THREADS"
+          done
+        else
+          # dense: only N layers on the GPU, the rest run on the CPU
+          IFS=',' read -ra L <<< "$NGL_LIST"
+          for n in "${L[@]}"; do
+            run_one "$model" hybrid "ngl${n}" -ngl "$n" -t "$THREADS"
+          done
+        fi ;;
+      *) echo "unknown mode: $mode" ;;
+    esac
+  done
+done
+
+# ---------- summary ----------
+[ "$DRY" -eq 1 ] && exit 0
+{
+  echo "llama-bench summary - $(date '+%Y-%m-%d %H:%M')  pp=$PP tg=$TG reps=$REPS threads=$THREADS"
+  echo "pp = prompt processing tokens/s, tg = text generation tokens/s"
+  echo
+  # align columns when `column` exists, otherwise print the raw tab table
+  { printf 'model\tmode\tsetting\tpp t/s\ttg t/s\n'; cat "$RAW"; } | \
+    { command -v column >/dev/null 2>&1 && column -t -s "$(printf '\t')" || cat; }
+} | tee "$SUMMARY"
+echo
+echo "CSV files and summary are in: $OUT"
+</script>
+<script>
+// Interface text in three languages; model data stays in English.
+const T={
+en:{t:"Local AI Catalog: RX 6700 12 GB + i5-10600K + 32 GB",lead:"Models for your rig, with GPU only, GPU + CPU (hybrid) and CPU only speeds. Each card has a collapsible section showing how to run it in Ollama and in LocalAI. Sizes are GGUF file sizes; add 1–2 GB of VRAM for context. A dashed 'check name' tag means I am less sure of the exact repo or tag.",
+all:"All",chat:"Chat",code:"Code",reason:"Reasoning",vision:"Vision",embed:"Embeddings",audio:"Speech",media:"Media generation",
+mAll:"Any mode",gpu:"GPU only",hyb:"GPU + CPU",cpu:"CPU only",
+search:"Search models, tasks…",sort:"Sort",sName:"Name",sSize:"Size (small first)",sSpeed:"Speed (fast first)",sList:"List order",count:"models shown",
+use:"Usage",io:"Input / Output",plus:"Strengths",minus:"Weaknesses",size:"Disk size",dl:"Download",speed:"Tokens/s on your rig",theme:"Dark / Light",chk:"check name",
+rt:"Run it: Ollama vs LocalAI",
+spH:"Speed table (tokens per second, generation)",rvH:"Ollama vs LocalAI at a glance",qh:"Quant guide",sh:"Running it",smH:"Summary by usage type",nfH:"Too big for this rig",
+spC:["Model","Quant","GPU","GPU+CPU","CPU only"],qC:["Quant","Size","Use"],rvC:["Topic","Ollama","LocalAI"],smC:["Task","Best on GPU","Best hybrid / CPU","Note"],
+foot:"Speeds are estimates for your hardware (Vulkan or ROCm, DDR4 dual channel), not measurements; use scripts/llm_bench.sh for real numbers. Ollama tags, LocalAI gallery names and repo names come from memory and change often, so check them before relying on them. If your card is the 10 GB RX 6700, drop the quant one step on 14B models."},
+he:{t:"קטלוג AI מקומי: RX 6700 12GB + i5-10600K + 32GB",lead:"מודלים למחשב שלך, עם מהירויות GPU בלבד, GPU + CPU (היברידי) ו-CPU בלבד. בכל כרטיס יש חלק מתקפל שמראה איך להריץ ב-Ollama וב-LocalAI. הגדלים הם קובצי GGUF; הוסיפו 1–2GB להקשר. תגית מקווקוות 'בדקו שם' פירושה שאני פחות בטוח בשם המאגר או התגית.",
+all:"הכל",chat:"צ'אט",code:"קוד",reason:"היגיון",vision:"ראייה",embed:"הטמעות",audio:"דיבור",media:"יצירת מדיה",
+mAll:"כל מצב",gpu:"GPU בלבד",hyb:"GPU + CPU",cpu:"CPU בלבד",
+search:"חיפוש מודלים, משימות…",sort:"מיון",sName:"שם",sSize:"גודל (קטן קודם)",sSpeed:"מהירות (מהיר קודם)",sList:"סדר הרשימה",count:"מודלים מוצגים",
+use:"שימוש",io:"קלט / פלט",plus:"חוזקות",minus:"חולשות",size:"גודל בדיסק",dl:"הורדה",speed:"טוקנים/שנייה במחשב שלך",theme:"כהה / בהיר",chk:"בדקו שם",
+rt:"הרצה: Ollama מול LocalAI",
+spH:"טבלת מהירות (טוקנים לשנייה)",rvH:"Ollama מול LocalAI בקצרה",qh:"מדריך קוונטיזציה",sh:"הפעלה",smH:"סיכום לפי סוג שימוש",nfH:"גדולים מדי למחשב הזה",
+spC:["מודל","קוונט","GPU","GPU+CPU","CPU בלבד"],qC:["קוונט","גודל","שימוש"],rvC:["נושא","Ollama","LocalAI"],smC:["משימה","הטוב ביותר ב-GPU","הטוב ביותר ב-Hybrid / CPU","הערה"],
+foot:"המהירויות הן הערכות ולא מדידות; השתמשו ב-scripts/llm_bench.sh למספרים אמיתיים. שמות תגיות Ollama, שמות גלריית LocalAI ושמות מאגרים הם מהזיכרון ומשתנים הרבה, ולכן בדקו אותם."},
+es:{t:"Catálogo de IA local: RX 6700 12 GB + i5-10600K + 32 GB",lead:"Modelos para su equipo, con velocidades solo GPU, GPU + CPU (híbrido) y solo CPU. Cada tarjeta tiene una sección desplegable que muestra cómo ejecutarlo en Ollama y en LocalAI. Los tamaños son archivos GGUF; sume 1–2 GB para el contexto. La etiqueta discontinua 'verificar nombre' indica que estoy menos seguro del repositorio o la etiqueta exacta.",
+all:"Todos",chat:"Chat",code:"Código",reason:"Razonamiento",vision:"Visión",embed:"Embeddings",audio:"Voz",media:"Generación de medios",
+mAll:"Cualquier modo",gpu:"Solo GPU",hyb:"GPU + CPU",cpu:"Solo CPU",
+search:"Buscar modelos, tareas…",sort:"Orden",sName:"Nombre",sSize:"Tamaño (menor primero)",sSpeed:"Velocidad (mayor primero)",sList:"Orden de la lista",count:"modelos mostrados",
+use:"Uso",io:"Entrada / Salida",plus:"Fortalezas",minus:"Debilidades",size:"Tamaño en disco",dl:"Descargar",speed:"Tokens/s en su equipo",theme:"Oscuro / Claro",chk:"verificar nombre",
+rt:"Ejecutar: Ollama vs LocalAI",
+spH:"Tabla de velocidad (tokens por segundo)",rvH:"Ollama vs LocalAI de un vistazo",qh:"Guía de cuantización",sh:"Cómo ejecutarlos",smH:"Resumen por tipo de uso",nfH:"Demasiado grandes para este equipo",
+spC:["Modelo","Cuant.","GPU","GPU+CPU","Solo CPU"],qC:["Cuant.","Tamaño","Uso"],rvC:["Tema","Ollama","LocalAI"],smC:["Tarea","Mejor en GPU","Mejor híbrido / CPU","Nota"],
+foot:"Las velocidades son estimaciones, no mediciones; use scripts/llm_bench.sh para números reales. Las etiquetas de Ollama, los nombres de la galería de LocalAI y de los repositorios son de memoria y cambian a menudo, verifíquelos."}};
+
+// Fields: n name, c categories, md modes, fit, q sizes, qs quants, g/h/cp tokens/s (GPU / hybrid / CPU), u use, io, p strengths, m weaknesses,
+// l Hugging Face repo, o Ollama tag (omit = pull from Hugging Face), la LocalAI gallery name (omit = ollama:// or huggingface:// route),
+// moe MoE model, ng not a GGUF LLM (oc/lc = Ollama/LocalAI text), ox Ollama cannot run it, lx LocalAI cannot run it, chk name needs checking, on/ln extra notes.
+const M=[
+{n:"Qwen3 14B",c:["chat","reason","code"],md:["gpu","cpu"],fit:"Q4 fits fully in VRAM",q:"Q4_K_M 9.0 GB · Q5_K_M 10.5 GB · Q3_K_M 7.3 GB",qs:"Q4_K_M",g:"~28",h:"-",cp:"~4",u:"General assistant with optional thinking mode, tool calling, multilingual (incl. Hebrew, Spanish).",io:"Text in → text out. 32K ctx (128K with YaRN).",p:"Best all-round model at this size; switchable think/no-think; good tool use.",m:"Thinking mode burns tokens; Q5+ leaves little room for context.",l:"unsloth/Qwen3-14B-GGUF",o:"qwen3:14b"},
+{n:"Qwen3 8B",c:["chat","reason"],md:["gpu","cpu"],fit:"Up to Q8 fits",q:"Q8_0 8.7 GB · Q6_K 6.7 GB · Q4_K_M 5.0 GB",qs:"Q4_K_M / Q8_0",g:"~45 Q4 / ~26 Q8",h:"-",cp:"~7 Q4",u:"Fast daily chat, long context, agent tasks.",io:"Text in → text out. 32K ctx.",p:"Fast; leaves room for 32K context; near-lossless at Q8.",m:"Weaker reasoning and knowledge than the 14B.",l:"unsloth/Qwen3-8B-GGUF",o:"qwen3:8b"},
+{n:"Qwen3 4B (2507 Instruct)",c:["chat"],md:["gpu","cpu"],fit:"Fits anywhere",q:"Q8_0 4.3 GB · Q4_K_M 2.5 GB",qs:"Q4_K_M",g:"~85",h:"-",cp:"~12",u:"Light assistant that stays usable on CPU alone; good for background tasks.",io:"Text in → text out. 256K ctx native.",p:"Surprisingly capable for 2.5 GB; long context.",m:"Limited world knowledge; simple reasoning only.",l:"unsloth/Qwen3-4B-Instruct-2507-GGUF",o:"qwen3:4b"},
+{n:"Qwen3 1.7B",c:["chat"],md:["cpu","gpu"],fit:"CPU-friendly",q:"Q8_0 1.8 GB · Q4_K_M 1.1 GB",qs:"Q4_K_M",g:"~150",h:"-",cp:"~25",u:"Tiny assistant for CPU-only boxes, routing, tagging and short rewrites.",io:"Text in → text out. 32K ctx.",p:"Very fast on CPU; keeps think/no-think switch.",m:"Weak knowledge; makes mistakes on anything long.",l:"unsloth/Qwen3-1.7B-GGUF",o:"qwen3:1.7b"},
+{n:"Qwen3 30B-A3B (MoE)",c:["chat","reason","code"],md:["hyb","cpu"],fit:"Hybrid: experts in RAM",q:"Q4_K_M 18.6 GB · IQ4_XS 16.5 GB · Q3_K_M 14.7 GB",qs:"Q4_K_M",g:"-",h:"~20–28",cp:"~12–15",moe:1,u:"Large-model quality at small-model speed; only ~3B parameters active per token.",io:"Text in → text out. 32K ctx.",p:"Smartest model that runs at usable speed on your rig; also fine on CPU alone.",m:"Does not fit VRAM; needs --n-cpu-moe; slower prompt processing.",l:"unsloth/Qwen3-30B-A3B-GGUF",o:"qwen3:30b"},
+{n:"Qwen3 32B (dense)",c:["chat","reason"],md:["hyb","cpu"],fit:"Hybrid, slow",q:"Q4_K_M 19.8 GB · Q3_K_M 16.0 GB",qs:"Q4_K_M",g:"-",h:"~4–6",cp:"~1.5",u:"Highest quality dense model you can load, for questions where waiting is acceptable.",io:"Text in → text out. 32K ctx.",p:"Best answers of the dense options.",m:"Slow; half the layers sit on CPU.",l:"unsloth/Qwen3-32B-GGUF",o:"qwen3:32b"},
+{n:"gpt-oss 20B",c:["chat","reason","code"],md:["gpu","hyb","cpu"],fit:"≈12 GB; a few layers offloaded",q:"MXFP4 12.1 GB (native format)",qs:"MXFP4",g:"~30–40 (some layers on CPU)",h:"~30–40",cp:"~10–14",moe:1,u:"Open-weight reasoning model with tool use and adjustable reasoning effort.",io:"Text in → text out. Up to 128K ctx.",p:"Strong reasoning and agentic use; MoE so it is quick, even on CPU.",m:"Barely misses 12 GB; English-centric.",l:"ggml-org/gpt-oss-20b-GGUF",o:"gpt-oss:20b",la:"gpt-oss-20b"},
+{n:"Gemma 3 12B (QAT)",c:["chat","vision"],md:["gpu","cpu"],fit:"Fits fully",q:"Q4_0 QAT 8.1 GB (+ mmproj ~0.85 GB)",qs:"Q4_0 QAT",g:"~28",h:"-",cp:"~4",u:"Chat with image understanding, multilingual writing and translation.",io:"Text + images in → text out. 128K ctx.",p:"QAT keeps near-BF16 quality; strong in Hebrew and Spanish.",m:"Large KV cache at long context; no native tool calling.",l:"google/gemma-3-12b-it-qat-q4_0-gguf",o:"gemma3:12b-it-qat"},
+{n:"Gemma 3 27B (QAT)",c:["chat","vision"],md:["hyb","cpu"],fit:"Hybrid",q:"Q4_0 QAT 15.6 GB (+ mmproj ~0.85 GB)",qs:"Q4_0 QAT",g:"-",h:"~6–8",cp:"~2",u:"Best translation and writing quality at home; image input.",io:"Text + images in → text out. 128K ctx.",p:"Excellent multilingual quality.",m:"Slower; about a quarter of layers on CPU.",l:"google/gemma-3-27b-it-qat-q4_0-gguf",o:"gemma3:27b-it-qat"},
+{n:"Gemma 3 4B",c:["chat","vision"],md:["gpu","cpu"],fit:"Fits anywhere",q:"Q8_0 4.1 GB · Q4_K_M 2.5 GB",qs:"Q4_K_M",g:"~85",h:"-",cp:"~12",u:"Small fast assistant with vision.",io:"Text + images in → text out. 128K ctx.",p:"Very quick; good multilingual quality for its size.",m:"Limited reasoning and factual depth.",l:"unsloth/gemma-3-4b-it-GGUF",o:"gemma3:4b"},
+{n:"Gemma 3 1B",c:["chat"],md:["cpu","gpu"],fit:"CPU-friendly",q:"Q8_0 1.1 GB · Q4_K_M 0.8 GB",qs:"Q4_K_M",g:"~180",h:"-",cp:"~35",u:"Fast text helper for CPU-only use: summaries, rewriting, short translation.",io:"Text in → text out. 32K ctx.",p:"Tiny, decent multilingual for its size.",m:"No vision; shallow reasoning.",l:"unsloth/gemma-3-1b-it-GGUF",o:"gemma3:1b"},
+{n:"Gemma 3n E4B",c:["chat","vision"],md:["gpu","cpu"],fit:"Fits anywhere",q:"Q8_0 7.4 GB · Q4_K_M 4.5 GB",qs:"Q4_K_M",g:"~55",h:"-",cp:"~9",u:"Efficient on-device model with image input, built for phones and laptops.",io:"Text + images in → text out (audio input in some runtimes). 32K ctx.",p:"Runs well on CPU for its quality; multilingual.",m:"Audio and vision support differ by runtime.",l:"unsloth/gemma-3n-E4B-it-GGUF",o:"gemma3n:e4b",chk:1},
+{n:"Mistral Small 3.2 24B",c:["chat","vision","code"],md:["gpu","hyb","cpu"],fit:"Low quants fit; Q4 hybrid",q:"IQ3_XS ~10.0 GB · Q4_K_M 14.3 GB",qs:"IQ3_XS / Q4_K_M",g:"~18 (IQ3)",h:"~6–9 (Q4)",cp:"~2",u:"Instruction following, function calling, light vision.",io:"Text + images in → text out. 128K ctx.",p:"Top quality in the 20B+ class; good European languages.",m:"3-bit quants lose accuracy; Q4 slows down.",l:"bartowski/mistralai_Mistral-Small-3.2-24B-Instruct-2506-GGUF",o:"mistral-small3.2:24b"},
+{n:"Magistral Small 24B (2509)",c:["reason","chat"],md:["gpu","hyb","cpu"],fit:"Low quants fit; Q4 hybrid",q:"IQ3_XS ~10.0 GB · Q4_K_M 14.3 GB",qs:"IQ3_XS / Q4_K_M",g:"~18 (IQ3)",h:"~6–9 (Q4)",cp:"~2",u:"Mistral's reasoning model with visible thinking, multilingual.",io:"Text + images in → text out. 128K ctx.",p:"Good multilingual reasoning (Spanish strong).",m:"Same size limits as Mistral Small; thinking is slow at hybrid speed.",l:"unsloth/Magistral-Small-2509-GGUF",o:"magistral:24b",chk:1},
+{n:"Mistral Nemo 12B",c:["chat"],md:["gpu","cpu"],fit:"Fits fully",q:"Q5_K_M 8.7 GB · Q6_K 10.1 GB · Q4_K_M 7.5 GB",qs:"Q5_K_M",g:"~26",h:"-",cp:"~4",u:"Creative writing, role play, long-form text, translation.",io:"Text in → text out. 128K ctx.",p:"Natural prose; Spanish is strong.",m:"Older; weaker at reasoning, math and code.",l:"bartowski/Mistral-Nemo-Instruct-2407-GGUF",o:"mistral-nemo:12b"},
+{n:"Phi-4 14B",c:["chat","reason","code"],md:["gpu","cpu"],fit:"Q4 fits",q:"Q4_K_M 9.1 GB · Q5_K_M 10.6 GB",qs:"Q4_K_M",g:"~25",h:"-",cp:"~4",u:"STEM, math, logic and structured answers.",io:"Text in → text out. 16K ctx.",p:"Excellent reasoning per GB; concise output.",m:"Short context; English only in practice.",l:"bartowski/phi-4-GGUF",o:"phi4:14b"},
+{n:"Phi-4-mini 3.8B",c:["chat","reason"],md:["gpu","cpu"],fit:"Fits anywhere",q:"Q8_0 4.1 GB · Q4_K_M 2.5 GB",qs:"Q4_K_M",g:"~85",h:"-",cp:"~12",u:"Math and logic on tiny hardware; function calling.",io:"Text in → text out. 128K ctx.",p:"Strong reasoning for 2.5 GB.",m:"Weak general knowledge.",l:"unsloth/Phi-4-mini-instruct-GGUF",o:"phi4-mini:3.8b"},
+{n:"DeepSeek-R1 Distill Qwen 14B",c:["reason","code"],md:["gpu","cpu"],fit:"Q4 fits",q:"Q4_K_M 9.0 GB · Q5_K_M 10.5 GB",qs:"Q4_K_M",g:"~27",h:"-",cp:"~4",u:"Step-by-step reasoning for math and logic puzzles.",io:"Text in → text out (shows a thinking block). 128K ctx nominal.",p:"Strong chain-of-thought for the size.",m:"Verbose; mostly superseded by Qwen3.",l:"bartowski/DeepSeek-R1-Distill-Qwen-14B-GGUF",o:"deepseek-r1:14b"},
+{n:"Llama 3.1 8B Instruct",c:["chat"],md:["gpu","cpu"],fit:"Up to Q8 fits",q:"Q8_0 8.5 GB · Q6_K 6.6 GB · Q4_K_M 4.9 GB",qs:"Q4_K_M / Q8_0",g:"~45 Q4 / ~26 Q8",h:"-",cp:"~7 Q4",u:"Stable general chat; best tooling and fine-tune support.",io:"Text in → text out. 128K ctx.",p:"Most compatible ecosystem.",m:"Behind Qwen3 and Gemma 3 on quality.",l:"bartowski/Meta-Llama-3.1-8B-Instruct-GGUF",o:"llama3.1:8b",la:"llama-3.1-8b-instruct"},
+{n:"Llama 3.2 3B Instruct",c:["chat"],md:["gpu","cpu"],fit:"Fits anywhere",q:"Q8_0 3.4 GB · Q4_K_M 2.0 GB",qs:"Q4_K_M",g:"~100",h:"-",cp:"~16",u:"Instant replies, summaries, classification, drafts.",io:"Text in → text out. 128K ctx.",p:"Very fast, low memory; can run beside another model.",m:"Shallow knowledge.",l:"bartowski/Llama-3.2-3B-Instruct-GGUF",o:"llama3.2:3b",la:"llama-3.2-3b-instruct:q4_k_m"},
+{n:"Llama 3.2 1B Instruct",c:["chat"],md:["cpu","gpu"],fit:"CPU-friendly",q:"Q8_0 1.3 GB · Q4_K_M 0.8 GB",qs:"Q4_K_M",g:"~200",h:"-",cp:"~35",u:"Always-on helper on CPU: tagging, extraction, rewriting.",io:"Text in → text out. 128K ctx.",p:"Runs on almost anything.",m:"Poor reasoning; short answers only.",l:"bartowski/Llama-3.2-1B-Instruct-GGUF",o:"llama3.2:1b"},
+{n:"Llama 3.2 Vision 11B",c:["vision","chat"],md:["gpu","cpu"],fit:"Fits (Ollama only)",q:"Q4_K_M 7.8 GB (includes vision weights)",qs:"Q4_K_M",g:"~30",h:"-",cp:"~4",u:"Describe and question photos, charts and documents.",io:"Text + images in → text out. 128K ctx.",p:"Good general image understanding.",m:"Not supported by llama.cpp's server, so only Ollama runs it; one image per prompt.",l:"meta-llama/Llama-3.2-11B-Vision-Instruct",o:"llama3.2-vision:11b",lx:1,chk:1},
+{n:"SmolLM3 3B",c:["chat","reason"],md:["cpu","gpu"],fit:"CPU-friendly",q:"Q8_0 3.3 GB · Q4_K_M 1.9 GB",qs:"Q4_K_M",g:"~100",h:"-",cp:"~15",u:"Small multilingual model with think/no-think modes.",io:"Text in → text out. 64K ctx.",p:"Good quality per GB; fully open.",m:"Hebrew is weak.",l:"ggml-org/SmolLM3-3B-GGUF"},
+{n:"Granite 3.3 8B",c:["chat","code"],md:["gpu","cpu"],fit:"Fits fully",q:"Q8_0 8.5 GB · Q4_K_M 4.9 GB",qs:"Q4_K_M",g:"~45",h:"-",cp:"~7",u:"Business assistant: RAG, summaries, tool calling, code.",io:"Text in → text out. 128K ctx.",p:"Clean licence (Apache 2.0); strong at grounded answers.",m:"No Hebrew; plain writing style.",l:"ibm-granite/granite-3.3-8b-instruct-GGUF",o:"granite3.3:8b",chk:1},
+{n:"Aya Expanse 8B",c:["chat"],md:["gpu","cpu"],fit:"Fits fully",q:"Q8_0 8.5 GB · Q4_K_M 5.1 GB",qs:"Q4_K_M",g:"~44",h:"-",cp:"~7",u:"Translation and chat across 23 languages, including Hebrew and Spanish.",io:"Text in → text out. 8K ctx.",p:"Designed for multilingual quality.",m:"Non-commercial licence (CC-BY-NC); short context.",l:"bartowski/aya-expanse-8b-GGUF",o:"aya-expanse:8b",chk:1},
+{n:"Hermes 3 Llama 3.1 8B",c:["chat"],md:["gpu","cpu"],fit:"Fits fully",q:"Q8_0 8.5 GB · Q4_K_M 4.9 GB",qs:"Q4_K_M",g:"~45",h:"-",cp:"~7",u:"Steerable assistant, role play, function calling, JSON output.",io:"Text in → text out. 128K ctx.",p:"Follows system prompts and personas closely.",m:"Same base knowledge as Llama 3.1.",l:"NousResearch/Hermes-3-Llama-3.1-8B-GGUF",o:"hermes3:8b",chk:1},
+{n:"Dolphin 3.0 Llama 3.1 8B",c:["chat"],md:["gpu","cpu"],fit:"Fits fully",q:"Q8_0 8.5 GB · Q4_K_M 4.9 GB",qs:"Q4_K_M",g:"~45",h:"-",cp:"~7",u:"Less restricted general assistant, coding and role play.",io:"Text in → text out. 128K ctx.",p:"Fewer refusals; flexible system prompts.",m:"Quality equals the Llama 3.1 base.",l:"bartowski/dolphin-3.0-llama3.1-8b-GGUF",o:"dolphin3:8b",chk:1},
+{n:"Qwen2.5-Coder 14B Instruct",c:["code"],md:["gpu","cpu"],fit:"Q4 fits",q:"Q4_K_M 9.0 GB · Q5_K_M 10.5 GB",qs:"Q4_K_M",g:"~27",h:"-",cp:"~4",u:"Code generation, review, refactor, fill-in-the-middle autocomplete (including Pascal).",io:"Text/code in → text/code out. 32K ctx.",p:"Best dense coder that fits 12 GB; supports FIM.",m:"No reasoning mode.",l:"bartowski/Qwen2.5-Coder-14B-Instruct-GGUF",o:"qwen2.5-coder:14b"},
+{n:"Qwen2.5-Coder 7B Instruct",c:["code"],md:["gpu","cpu"],fit:"Up to Q8 fits",q:"Q8_0 8.1 GB · Q4_K_M 4.7 GB",qs:"Q4_K_M",g:"~48",h:"-",cp:"~7",u:"Fast inline autocomplete and quick snippets.",io:"Text/code in → text/code out. 32K ctx.",p:"Fast enough for live completion.",m:"Weaker on large refactors.",l:"bartowski/Qwen2.5-Coder-7B-Instruct-GGUF",o:"qwen2.5-coder:7b"},
+{n:"Qwen3-Coder 30B-A3B (MoE)",c:["code"],md:["hyb","cpu"],fit:"Hybrid: experts in RAM",q:"Q4_K_M 18.6 GB · IQ4_XS 16.5 GB",qs:"Q4_K_M",g:"-",h:"~20–28",cp:"~12–15",moe:1,u:"Agentic coding and repository work at usable speed.",io:"Text in → text out. 256K ctx native.",p:"Best coder for your rig; fast for its quality.",m:"Needs RAM offload; slow prompt processing on long files.",l:"unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF",o:"qwen3-coder:30b"},
+{n:"DeepSeek-Coder-V2-Lite 16B (MoE)",c:["code"],md:["gpu","cpu"],fit:"Q4 fits (2.4B active)",q:"Q4_K_M 10.4 GB · Q3_K_M 8.1 GB",qs:"Q4_K_M",g:"~60–80",h:"-",cp:"~12–16",moe:1,u:"Fast code chat and FIM across many languages.",io:"Text/code in → text/code out. 128K ctx.",p:"Very fast for a 16B; fits fully in VRAM.",m:"Older than Qwen3-Coder; weaker on newest libraries.",l:"bartowski/DeepSeek-Coder-V2-Lite-Instruct-GGUF",o:"deepseek-coder-v2:16b"},
+{n:"StarCoder2 15B",c:["code"],md:["gpu","cpu"],fit:"Q4 fits",q:"Q4_K_M ~9.9 GB",qs:"Q4_K_M",g:"~26",h:"-",cp:"~4",u:"Pure code completion and fill-in-the-middle in editors; not a chat model.",io:"Code in → code out. 16K ctx.",p:"Trained on 600+ languages, good for autocomplete.",m:"Base model: weak at instructions.",l:"bartowski/starcoder2-15b-GGUF",o:"starcoder2:15b",chk:1},
+{n:"CodeGemma 7B",c:["code"],md:["gpu","cpu"],fit:"Fits fully",q:"Q8_0 9.1 GB · Q4_K_M 5.3 GB",qs:"Q4_K_M",g:"~40",h:"-",cp:"~6",u:"Autocomplete and short code chat.",io:"Code in → code out. 8K ctx.",p:"Quick FIM completion.",m:"Short context; older.",l:"bartowski/codegemma-7b-it-GGUF",o:"codegemma:7b",chk:1},
+{n:"Devstral Small 24B (2507)",c:["code"],md:["gpu","hyb"],fit:"IQ3 fits; Q4 hybrid",q:"IQ3_XS ~10 GB · Q4_K_M 14.3 GB",qs:"IQ3_XS / Q4_K_M",g:"~18 (IQ3)",h:"~6–8 (Q4)",cp:"~2",u:"Agentic coding over many files (OpenHands, tool loops).",io:"Text in → text out. 128K ctx.",p:"Built for multi-step coding agents.",m:"Heavy for 12 GB.",l:"unsloth/Devstral-Small-2507-GGUF",o:"devstral:24b"},
+{n:"Qwen2.5-VL 7B Instruct",c:["vision"],md:["gpu","cpu"],fit:"Fits fully",q:"Q4_K_M 4.7 GB · Q8_0 8.1 GB (+ mmproj ~1.4 GB)",qs:"Q4_K_M",g:"~42",h:"-",cp:"~6",u:"Read screenshots, documents, charts and photos; OCR.",io:"Text + images in → text out. 32K ctx.",p:"Strong OCR and layout understanding.",m:"Needs the mmproj file; images use much context.",l:"unsloth/Qwen2.5-VL-7B-Instruct-GGUF",o:"qwen2.5vl:7b"},
+{n:"Qwen3-VL 8B",c:["vision","chat"],md:["gpu","cpu"],fit:"Fits fully",q:"Q4_K_M ~5.0 GB · Q8_0 ~8.7 GB (+ mmproj ~1 GB)",qs:"Q4_K_M",g:"~40",h:"-",cp:"~6",u:"Newer vision model for screenshots, documents and video frames.",io:"Text + images in → text out. 256K ctx.",p:"Better than Qwen2.5-VL on documents and GUIs.",m:"Newer; runtime support varies by version.",l:"Qwen/Qwen3-VL-8B-Instruct-GGUF",o:"qwen3-vl:8b",chk:1},
+{n:"MiniCPM-V 2.6 8B",c:["vision"],md:["gpu","cpu"],fit:"Fits fully",q:"Q4_K_M 4.7 GB (+ mmproj ~1 GB)",qs:"Q4_K_M",g:"~40",h:"-",cp:"~6",u:"Multi-image and video-frame understanding, OCR.",io:"Text + images in → text out. 32K ctx.",p:"Strong OCR for its size.",m:"Older than Qwen3-VL.",l:"openbmb/MiniCPM-V-2_6-gguf",o:"minicpm-v:8b",chk:1},
+{n:"Nomic Embed Text v1.5",c:["embed"],md:["gpu","cpu"],fit:"Fits anywhere",q:"F16 0.27 GB · Q8_0 0.14 GB",qs:"Q8_0",g:"thousands tok/s",h:"-",cp:"hundreds tok/s",u:"Embeddings for search and RAG over your documents.",io:"Text in → vector (768 dims). 8K ctx.",p:"Tiny; runs beside a chat model.",m:"English focused; not a chat model.",l:"nomic-ai/nomic-embed-text-v1.5-GGUF",o:"nomic-embed-text"},
+{n:"BGE-M3",c:["embed"],md:["gpu","cpu"],fit:"Fits anywhere",q:"F16 ~1.2 GB · Q8_0 ~0.6 GB",qs:"Q8_0",g:"thousands tok/s",h:"-",cp:"hundreds tok/s",u:"Multilingual embeddings (100+ languages incl. Hebrew and Spanish) for RAG.",io:"Text in → vector (1024 dims). 8K ctx.",p:"Best multilingual embedding model on this list.",m:"Larger than Nomic.",l:"BAAI/bge-m3",o:"bge-m3",chk:1},
+{n:"mxbai-embed-large",c:["embed"],md:["gpu","cpu"],fit:"Fits anywhere",q:"F16 ~0.67 GB · Q8_0 ~0.36 GB",qs:"Q8_0",g:"thousands tok/s",h:"-",cp:"hundreds tok/s",u:"High-quality English embeddings for search.",io:"Text in → vector (1024 dims). 512 ctx.",p:"Very accurate for English retrieval.",m:"English only; short context.",l:"ChristianAzinn/mxbai-embed-large-v1-gguf",o:"mxbai-embed-large",chk:1},
+{n:"Whisper large-v3-turbo",c:["audio"],md:["gpu","cpu"],fit:"~2 GB",q:"ggml F16 1.6 GB · Q5_0 0.57 GB",qs:"F16 / Q5_0",g:"10–20× real time",h:"-",cp:"~1× real time",ng:1,ts:0,u:"Speech to text via whisper.cpp (Hebrew, Spanish, English).",io:"Audio in → text out.",p:"Accurate multilingual transcription.",m:"No speaker labels.",l:"ggerganov/whisper.cpp",oc:"Not supported. Use whisper.cpp directly.",lc:"Built-in whisper backend: install a Whisper model from the gallery (local-ai models list), then call /v1/audio/transcriptions."},
+{n:"Kokoro 82M (TTS)",c:["audio","media"],md:["cpu","gpu"],fit:"CPU-friendly, ~0.3 GB",q:"fp32 ~0.33 GB · fp16 0.16 GB",qs:"fp16",g:"fast",h:"-",cp:"several × real time",ng:1,ts:0,u:"Natural text-to-speech; English and a few other languages (no Hebrew).",io:"Text in → audio (WAV) out.",p:"Great voice quality for its size.",m:"Limited languages.",l:"hexgrad/Kokoro-82M",oc:"Not supported.",lc:"Has a kokoro TTS backend; pick it from the gallery (local-ai models list) and call /v1/audio/speech.",chk:1},
+{n:"Piper voices (TTS)",c:["audio","media"],md:["cpu"],fit:"CPU only, 60 MB per voice",q:"~60–110 MB per voice",qs:"ONNX",g:"-",h:"-",cp:"≫10× real time",ng:1,ts:0,u:"Offline speech synthesis with Spanish and English voices.",io:"Text in → audio out.",p:"Tiny, fast, easy to script from Bash.",m:"Robotic compared to newer TTS.",l:"rhasspy/piper-voices",oc:"Not supported.",lc:"Built-in piper backend: choose a voice from the gallery, then call /v1/audio/speech."},
+{n:"Coqui XTTS-v2 (TTS, voice cloning)",c:["audio","media"],md:["gpu","cpu"],fit:"~2 GB",q:"~1.9 GB",qs:"fp32",g:"~real time or faster",h:"-",cp:"~0.5× real time",ng:1,ts:0,u:"Text to speech that clones a voice from a short sample; 17 languages incl. Spanish (no Hebrew).",io:"Text + 6 s voice sample in → audio out.",p:"Best voice cloning here.",m:"Slow on CPU; non-commercial licence.",l:"coqui/XTTS-v2",oc:"Not supported.",lc:"Has a coqui backend; install the model from the gallery.",chk:1},
+{n:"Stable Diffusion 1.5 / SDXL",c:["media"],md:["gpu"],fit:"SD1.5 ~2 GB, SDXL ~7 GB",q:"SD1.5 fp16 ~2.1 GB · SDXL ~6.9 GB",qs:"fp16",g:"SD1.5 512px ~3–5 it/s; SDXL 1024px ~1 it/s",h:"-",cp:"minutes per image",ng:1,ts:0,u:"Image generation from text prompts and image-to-image.",io:"Text (and image) in → image out.",p:"Runs well on a 12 GB card; huge model ecosystem.",m:"Needs ROCm or Vulkan setup; hands and text are weak.",l:"stable-diffusion-v1-5/stable-diffusion-v1-5",oc:"Not supported. Use stable-diffusion.cpp or ComfyUI.",lc:"Has stablediffusion (ggml) and diffusers backends; install an image model from the gallery and call /v1/images/generations."},
+{n:"FLUX.1 schnell (GGUF)",c:["media"],md:["gpu","hyb"],fit:"Q4 ~6.8 GB + text encoders",q:"Q4_K_S ~6.8 GB · Q8_0 ~12.7 GB (too big)",qs:"Q4_K_S",g:"~1–2 min per 1024px image (4 steps)",h:"text encoders on CPU",cp:"too slow",ng:1,ts:0,u:"High-quality image generation with good prompt following.",io:"Text in → image out.",p:"Much better prompt adherence than SDXL.",m:"Slow on your card; T5 encoder needs RAM.",l:"city96/FLUX.1-schnell-gguf",oc:"Not supported. Use ComfyUI-GGUF or stable-diffusion.cpp.",lc:"Possible through the diffusers backend; check the gallery for a FLUX entry."},
+{n:"Wan 2.1 T2V 1.3B (video)",c:["media"],md:["gpu"],fit:"~8 GB VRAM, very slow",q:"~5–6 GB weights + text encoder",qs:"fp16",g:"~5–10 min per 5 s 480p clip (rough guess)",h:"-",cp:"impractical",ng:1,ts:0,u:"Short text-to-video clips.",io:"Text in → video out (480p).",p:"The only video model that fits 12 GB.",m:"Very slow, low resolution; RDNA2 support is rough.",l:"Wan-AI/Wan2.1-T2V-1.3B",oc:"Not supported. Use ComfyUI.",lc:"Not supported out of the box.",chk:1},
+{n:"MusicGen small",c:["media","audio"],md:["cpu","gpu"],fit:"~2 GB",q:"~1.2 GB (300M params)",qs:"fp32",g:"~faster than real time",h:"-",cp:"~1× real time",ng:1,ts:0,u:"Short music clips from a text description.",io:"Text in → audio out (10–30 s).",p:"Small and runs on CPU.",m:"Short clips; modest quality.",l:"facebook/musicgen-small",oc:"Not supported.",lc:"Has a transformers-musicgen backend; install it from the gallery."}
+];
+const Q=[["Q8_0","~1.0×","Near lossless. Use if the model is 8B or less."],["Q6_K","~0.75×","Very close to Q8. Good for 8–12B."],["Q5_K_M","~0.65×","Great balance for 12–14B."],["Q4_K_M","~0.55×","Standard choice for 14B on 12 GB."],["IQ4_XS","~0.5×","Slightly smaller than Q4_K_M."],["Q3_K_M / IQ3","~0.4×","Last resort for 24B models. Quality drops."],["MXFP4 / QAT","varies","Trained for 4-bit; better than ordinary Q4."]];
+const RV=[
+["Install","One Linux install script or a tarball; runs as a systemd service. Simplest start.","Single binary release or Docker image; Docker is the common route for GPU builds."],
+["Your RX 6700 (gfx1031)","ROCm officially covers gfx1030 cards. For gfx1031 add HSA_OVERRIDE_GFX_VERSION=10.3.0 to the service (sudo systemctl edit ollama). Newer builds also have an experimental Vulkan mode (OLLAMA_VULKAN=1).","Use the hipblas (ROCm) or vulkan Docker image. With ROCm pass --device=/dev/kfd --device=/dev/dri and the same HSA_OVERRIDE_GFX_VERSION=10.3.0."],
+["GPU + CPU together","Automatic: it fills VRAM and puts the remaining layers on CPU. Override with PARAMETER num_gpu N in a Modelfile. No per-expert control for MoE models.","Set gpu_layers and threads in the model YAML. It uses llama.cpp, so most llama.cpp options can be passed through the YAML."],
+["Fastest for 30B MoE","Works, but slower than llama.cpp because experts cannot be pinned to RAM.","Same limit unless you pass the right llama.cpp options; for best speed run llama-server --n-cpu-moe directly."],
+["Getting models","ollama pull from its library, or any Hugging Face GGUF as hf.co/user/repo:QUANT.","Gallery names, huggingface://, ollama:// (reuses Ollama's tags) and oci:// URIs."],
+["Beyond text","Chat, vision (some models), embeddings.","Chat, vision, embeddings, speech to text (Whisper), text to speech (Piper, Kokoro, Coqui), image generation, rerankers."],
+["Memory behaviour","Keeps a model loaded for 5 minutes (OLLAMA_KEEP_ALIVE). OLLAMA_MAX_LOADED_MODELS sets how many stay.","Loads on demand; you can cap active backends so VRAM is freed."],
+["API","Own API on port 11434 plus an OpenAI-compatible /v1 endpoint.","OpenAI-compatible API on port 8080, with Whisper, TTS and image endpoints."],
+["Pick it when","You want the quickest way to chat, code and embed with few settings.","You want one local OpenAI-style server for text, speech and images."]];
+const S=["GPU only (llama.cpp Vulkan): llama-server -m model.gguf -ngl 99 -c 16384. No extra setup on RDNA2.","ROCm instead of Vulkan: RX 6700 is gfx1031, so export HSA_OVERRIDE_GFX_VERSION=10.3.0 first.","CPU only: -ngl 0 -t 6 (your i5-10600K has 6 physical cores; more threads usually hurt).","GPU + CPU together, dense models: set -ngl to a number lower than the layer count; llama.cpp puts the rest on CPU. Raise it until VRAM is nearly full.","GPU + CPU together, MoE models: -ngl 99 --n-cpu-moe 30 (lower the number until VRAM fills). Attention stays on GPU, experts sit in RAM; this is the fastest way to run 30B models.","Ollama and LocalAI use llama.cpp inside, so the same GGUF files and speeds apply, minus the MoE tuning noted in the table above.","Shrink the KV cache with -ctk q8_0 -ctv q8_0 (needs flash attention -fa on). In Ollama use OLLAMA_FLASH_ATTENTION=1 and OLLAMA_KV_CACHE_TYPE=q8_0."];
+const SM=[
+["Coding (chat, refactor)","Qwen2.5-Coder 14B Q4","Qwen3-Coder 30B-A3B (hybrid)","30B-A3B is smarter; 14B is simpler and fully on GPU."],
+["Fast code chat","DeepSeek-Coder-V2-Lite 16B","Qwen2.5-Coder 7B on CPU","MoE with 2.4B active, very quick."],
+["Code autocomplete (FIM)","Qwen2.5-Coder 7B Q4 / CodeGemma 7B","Qwen2.5-Coder 1.5B/3B on CPU","Needs low latency; use 7B."],
+["Coding agents","Devstral Small IQ3","Qwen3-Coder 30B-A3B (hybrid)","Long context needs RAM headroom."],
+["Translation (Hebrew, Spanish, English)","Gemma 3 12B QAT","Gemma 3 27B QAT (hybrid) / Aya Expanse 8B","Qwen3 14B is a good second opinion."],
+["General chat","Qwen3 14B Q4","Qwen3 30B-A3B (hybrid)","Qwen3 8B when speed matters."],
+["Tool calling / agents","Qwen3 14B / Granite 3.3 8B","Qwen3 30B-A3B / gpt-oss 20B","Use a model with native tool support."],
+["Reasoning, math, logic","Phi-4 14B / Qwen3 14B (thinking)","gpt-oss 20B / Magistral Small","Expect long thinking blocks."],
+["Creative writing, role play","Mistral Nemo 12B Q5","Gemma 3 27B QAT (hybrid)","Prose style matters more than benchmarks."],
+["Less restricted assistant","Dolphin 3.0 / Hermes 3 8B","Same models on CPU","Same knowledge as Llama 3.1."],
+["Vision, OCR, screenshots","Qwen2.5-VL 7B / Qwen3-VL 8B","Gemma 3 4B on CPU","Keep the mmproj file with the model."],
+["Document search (RAG)","BGE-M3 + Qwen3 8B","Nomic Embed on CPU + Qwen3 4B","BGE-M3 handles Hebrew and Spanish."],
+["Summarizing long text","Qwen3 8B (long context)","Qwen3 4B 2507 (256K ctx)","KV cache is the limit, not weights."],
+["Speech to text","Whisper large-v3-turbo","Whisper small/base on CPU","Supports Hebrew and Spanish."],
+["Text to speech","Kokoro 82M (English)","Piper (Spanish, English)","No good local Hebrew voice in this list."],
+["Voice cloning","Coqui XTTS-v2","XTTS-v2 on CPU (slow)","Spanish yes, Hebrew no."],
+["Image generation","SDXL / SD 1.5","FLUX.1 schnell Q4 (slow, hybrid)","Not LLMs; use stable-diffusion.cpp or ComfyUI."],
+["Music generation","MusicGen small","MusicGen small on CPU","Short clips only."],
+["Video generation","Wan 2.1 1.3B (minutes per clip)","Not practical","Tiny clips only; expect to wait."],
+["Simplest all-in-one setup","Ollama + Qwen3 14B","Ollama + Qwen3 30B-A3B","Add LocalAI when you need speech and images."],
+["Always-on background helper","Llama 3.2 3B","Llama 3.2 1B / Qwen3 4B on CPU","Leaves GPU free for other work."]];
+const NF=["Llama 4 Scout 109B (17B active): smallest quants are about 40 GB, too close to your 44 GB of VRAM + RAM.","GLM-4.5-Air 106B, Qwen3-235B-A22B, DeepSeek V3/R1 full: far above 32 GB RAM.","Any 70B dense model (Llama 3.3 70B, Qwen2.5 72B): Q4 is about 40 GB and would run below 1 token per second.","Mixtral 8x7B Q4 (about 26 GB) technically loads in hybrid mode but is outclassed by Qwen3 30B-A3B."];
+let lang="en",f="all",mo="all",qs="",srt="list";
+const $=id=>document.getElementById(id);
+function load(k,d){try{return localStorage.getItem(k)||d}catch(e){return d}}
+function save(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function esc(s){return String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))}
+const head=a=>"<tr>"+a.map(x=>`<th>${esc(x)}</th>`).join("")+"</tr>";
+// numeric helpers for sorting
+function sizeOf(m){let r=/([\d.]+)\s*GB/.exec(m.q);if(r)return +r[1];r=/([\d.]+)\s*MB/.exec(m.q);return r?+r[1]/1000:99}
+function tpsOf(m){if(m.ts===0)return 0;const s=[m.g,m.h,m.cp].map(x=>{const r=/([\d.]+)/.exec(x||"");return r?+r[1]:0});return Math.max(...s)}
+// Ollama and LocalAI instructions for one card
+function runtime(m,t){
+ const dq=(m.qs||"").split(/\s*\/\s*/)[0].replace(/\s*QAT/,"");
+ let oc,lc,on="",ln="";
+ if(m.ng){oc=m.oc;lc=m.lc}
+ else{
+  oc=`<code>ollama run ${esc(m.o||("hf.co/"+m.l+":"+dq))}</code>`;
+  lc=m.lx?"Not supported by the llama.cpp backend.":m.la?`<code>local-ai run ${esc(m.la)}</code>`:m.o?`<code>local-ai run ollama://${esc(m.o)}</code>`:`<code>local-ai run huggingface://${esc(m.l)}/FILE.gguf</code>`;
+  if(m.moe){on="Layers are split automatically; experts cannot be pinned to RAM, so expect lower speed than llama.cpp.";ln="Set gpu_layers and threads in the model YAML; for best MoE speed use llama-server --n-cpu-moe.";}
+  if(m.c.includes("vision")&&!m.lx){ln=(ln?ln+" ":"")+"Vision needs the mmproj file named in the YAML (gallery entries include it).";on=(on?on+" ":"")+"Send images through the images field or give the file path in the CLI.";}
+  if(!m.o&&!m.ng){on=(on?on+" ":"")+"Not in the Ollama library; this pulls the Hugging Face GGUF.";}
+ }
+ const oo=m.ng?esc(oc):oc;const ll=m.ng?esc(lc):lc;
+ return `<details><summary>${t.rt}</summary><dl><dt>Ollama</dt><dd>${oo}${on?"<br>"+esc(on):""}</dd><dt>LocalAI</dt><dd>${ll}${ln?"<br>"+esc(ln):""}</dd></dl></details>`;
+}
+function render(){
+ const t=T[lang];document.documentElement.lang=lang;document.documentElement.dir=lang==="he"?"rtl":"ltr";
+ $("t").textContent=t.t;$("lead").textContent=t.lead;$("th").textContent=t.theme;$("qh").textContent=t.qh;$("sh").textContent=t.sh;$("spH").textContent=t.spH;$("rvH").textContent=t.rvH;$("smH").textContent=t.smH;$("nfH").textContent=t.nfH;$("foot").textContent=t.foot;
+ $("q").placeholder=t.search;
+ $("sort").innerHTML=[["list",t.sList],["name",t.sName],["size",t.sSize],["speed",t.sSpeed]].map(x=>`<option value="${x[0]}"${x[0]===srt?" selected":""}>${x[1]}</option>`).join("");
+ $("chips").innerHTML=["all","chat","code","reason","vision","embed","audio","media"].map(k=>`<button type="button" data-k="${k}" aria-pressed="${k===f}">${t[k]}</button>`).join("");
+ $("modes").innerHTML=["all","gpu","hyb","cpu"].map(k=>`<button type="button" data-m="${k}" aria-pressed="${k===mo}">${k==="all"?t.mAll:t[k]}</button>`).join("");
+ const needle=qs.trim().toLowerCase();
+ let L=M.filter(m=>(f==="all"||m.c.includes(f))&&(mo==="all"||m.md.includes(mo))&&(!needle||(m.n+" "+m.u+" "+m.l+" "+(m.o||"")).toLowerCase().includes(needle)));
+ if(srt==="name")L=L.slice().sort((a,b)=>a.n.localeCompare(b.n));
+ if(srt==="size")L=L.slice().sort((a,b)=>sizeOf(a)-sizeOf(b));
+ if(srt==="speed")L=L.slice().sort((a,b)=>tpsOf(b)-tpsOf(a));
+ $("cnt").textContent=L.length+" / "+M.length+" "+t.count;
+ $("list").innerHTML=L.map(m=>`<article class="card"><h2><span>${esc(m.n)}</span><span>${m.chk?`<span class="chk">${t.chk}</span> `:""}<span class="fit">${esc(m.fit)}</span></span></h2>
+ <dl><dt>${t.use}</dt><dd>${esc(m.u)}</dd><dt>${t.io}</dt><dd>${esc(m.io)}</dd><dt>${t.plus}</dt><dd>${esc(m.p)}</dd><dt>${t.minus}</dt><dd>${esc(m.m)}</dd>
+ <dt>${t.size}</dt><dd class="mono">${esc(m.q)}</dd>
+ <dt>${t.speed}</dt><dd class="mono">${t.gpu}: ${esc(m.g)}<br>${t.hyb}: ${esc(m.h)}<br>${t.cpu}: ${esc(m.cp)}</dd></dl>
+ <a class="dl" href="https://huggingface.co/${m.l}" target="_blank" rel="noopener">${t.dl} ↗ ${m.l}</a>${runtime(m,t)}</article>`).join("");
+ $("spT").innerHTML=head(t.spC)+L.map(m=>`<tr><td>${esc(m.n)}</td><td class="mono">${esc(m.qs)}</td><td class="mono">${esc(m.g)}</td><td class="mono">${esc(m.h)}</td><td class="mono">${esc(m.cp)}</td></tr>`).join("");
+ $("rvT").innerHTML=head(t.rvC)+RV.map(r=>"<tr>"+r.map(c=>`<td>${esc(c)}</td>`).join("")+"</tr>").join("");
+ $("qt").innerHTML=head(t.qC)+Q.map(r=>`<tr><td class="mono">${r[0]}</td><td class="mono">${r[1]}</td><td>${r[2]}</td></tr>`).join("");
+ $("setup").innerHTML=S.map(s=>`<li>${esc(s)}</li>`).join("");
+ $("smT").innerHTML=head(t.smC)+SM.map(r=>"<tr>"+r.map(c=>`<td>${esc(c)}</td>`).join("")+"</tr>").join("");
+ $("nf").innerHTML=NF.map(s=>`<li>${esc(s)}</li>`).join("");
+}
+$("chips").addEventListener("click",e=>{const b=e.target.closest("button");if(b){f=b.dataset.k;render()}});
+$("modes").addEventListener("click",e=>{const b=e.target.closest("button");if(b){mo=b.dataset.m;render()}});
+$("q").addEventListener("input",e=>{qs=e.target.value;render()});
+$("sort").addEventListener("change",e=>{srt=e.target.value;render()});
+$("lang").addEventListener("change",e=>{lang=e.target.value;save("lang",lang);render();renderExtra(T[lang])});
+$("th").addEventListener("click",()=>{const r=document.documentElement;const cur=r.dataset.theme||"dark";const n=cur==="dark"?"light":"dark";r.dataset.theme=n;save("theme",n)});
+// ---------- combinations, scripts and the Cockpit plan ----------
+const TX={
+en:{nav:["Models","Combinations","Scripts","Cockpit plan"],cbH:"Model combinations (several models at once)",cbP:"Every combination is a preset in llm_lanes.sh. GPU lanes share the GPU, CPU lanes share RAM bandwidth and the 6 cores. Memory = weights + context + about 0.3 GB per lane. Speeds are estimates for all lanes busy at the same time.",lanes:"Lanes",mem:"Memory",spd:"Speed (all busy)",best:"Best for",warn:"Watch out",start:"Start it",talkH:"Can the models talk to each other?",scH:"Scripts (copy and save, then chmod +x)",plH:"Cockpit integration plan",plP:"Based on a quick read of the repository. I did not run Cockpit, so check each file before changing it.",copy:"Copy script",copied:"Copied",sel:"Selected: long-press to copy",exH:"What Cockpit already has",rkH:"Risks",rbH:"Rollback",goal:"Goal",files:"Files",steps:"Steps",lines:"lines"},
+he:{nav:["מודלים","שילובים","סקריפטים","תוכנית קוקפיט"],cbH:"שילובי מודלים (כמה מודלים בו זמנית)",cbP:"כל שילוב הוא preset ב-llm_lanes.sh. נתיבי GPU חולקים את ה-GPU, נתיבי CPU חולקים רוחב פס של זיכרון ו-6 ליבות. זיכרון = משקולות + הקשר + כ-0.3GB לנתיב. המהירויות הן הערכות כשכל הנתיבים עובדים יחד.",lanes:"נתיבים",mem:"זיכרון",spd:"מהירות (הכל עסוק)",best:"מתאים ל",warn:"שימו לב",start:"הפעלה",talkH:"האם המודלים יכולים לדבר זה עם זה?",scH:"סקריפטים (להעתיק ולשמור, ואז chmod +x)",plH:"תוכנית שילוב בקוקפיט",plP:"מבוסס על קריאה מהירה של המאגר. לא הרצתי את Cockpit, לכן בדקו כל קובץ לפני שינוי.",copy:"העתקת סקריפט",copied:"הועתק",sel:"נבחר: לחיצה ארוכה להעתקה",exH:"מה כבר קיים ב-Cockpit",rkH:"סיכונים",rbH:"חזרה לאחור",goal:"מטרה",files:"קבצים",steps:"שלבים",lines:"שורות"},
+es:{nav:["Modelos","Combinaciones","Scripts","Plan Cockpit"],cbH:"Combinaciones de modelos (varios a la vez)",cbP:"Cada combinación es un preset de llm_lanes.sh. Los carriles GPU comparten la GPU; los carriles CPU comparten ancho de banda de RAM y los 6 núcleos. Memoria = pesos + contexto + unos 0,3 GB por carril. Las velocidades son estimaciones con todos los carriles ocupados.",lanes:"Carriles",mem:"Memoria",spd:"Velocidad (todo ocupado)",best:"Ideal para",warn:"Ojo",start:"Iniciar",talkH:"¿Pueden los modelos hablar entre sí?",scH:"Scripts (copiar y guardar, luego chmod +x)",plH:"Plan de integración con Cockpit",plP:"Basado en una lectura rápida del repositorio. No ejecuté Cockpit, así que revise cada archivo antes de cambiarlo.",copy:"Copiar script",copied:"Copiado",sel:"Seleccionado: mantenga pulsado para copiar",exH:"Lo que Cockpit ya tiene",rkH:"Riesgos",rbH:"Reversión",goal:"Objetivo",files:"Archivos",steps:"Pasos",lines:"líneas"}};
+
+// k = gpu | cpu | hyb. ln = [lane name, model, device, memory GB]
+const CB=[
+{id:"gpu-chat-trio",k:"gpu",n:"Chat trio",ln:[["chat","Qwen3 8B Q4","GPU","5.0 + 0.6 KV"],["helper","Qwen3 4B 2507 Q4","GPU","2.5 + 0.6 KV"],["embed","Nomic Embed Q8","GPU","0.15"]],mem:"VRAM ≈ 9.8 GB",sp:"Alone: 8B ~45, 4B ~85 t/s. Both generating together: about half each (~22 and ~40).",best:"Chat with a fast sidekick for titles, tags and summaries, plus document search.",warn:"Close to the limit with two monitors attached. Context is set to 4096 on purpose."},
+{id:"gpu-code-duo",k:"gpu",n:"Code duo",ln:[["code","Qwen2.5-Coder 7B Q4","GPU","4.7 + 0.5 KV"],["chat","Gemma 3 4B Q4","GPU","2.5 + 0.5 KV"],["embed","Nomic Embed Q8","GPU","0.15"]],mem:"VRAM ≈ 9.3 GB",sp:"Coder alone ~48 t/s; with Gemma busy about ~25.",best:"Coding model for editor autocomplete plus a general chat model for questions and screenshots.",warn:"Coder 7B is weaker than the 14B; use the hybrid code preset when quality matters more."},
+{id:"gpu-vision-pair",k:"gpu",n:"Vision pair",ln:[["vision","Qwen2.5-VL 7B Q4 + mmproj","GPU","6.1 + 0.2 KV"],["chat","Qwen3 4B 2507 Q4","GPU","2.5 + 0.6 KV"]],mem:"VRAM ≈ 10 GB (tight)",sp:"Vision ~42 t/s alone; chat ~85 alone; roughly half when both run.",best:"Read a screenshot or document with the VL model, then reason about it with the chat model.",warn:"Tight. Do not raise context above 4096 without checking VRAM."},
+{id:"gpu-small-swarm",k:"gpu",n:"Three voices",ln:[["qwen","Qwen3 4B 2507 Q4","GPU","2.5 + 0.6 KV"],["gemma","Gemma 3 4B Q4","GPU","2.5 + 0.3 KV"],["llama","Llama 3.2 3B Q4","GPU","2.0 + 0.5 KV"]],mem:"VRAM ≈ 9.3 GB",sp:"Each ~85–100 t/s alone; about a third each when all three generate.",best:"Ask three different model families and compare answers, or let llm_duo.sh make them debate.",warn:"Three models of similar size give similar mistakes; use one as a judge."},
+{id:"gpu-big-plus-embed",k:"gpu",n:"Big one + search",ln:[["chat","Qwen3 14B Q4","GPU","9.0 + 0.7 KV"],["embed","Nomic Embed Q8","GPU","0.15"]],mem:"VRAM ≈ 10.4 GB (tight)",sp:"Chat ~28 t/s; embeddings are fast and barely slow it down.",best:"Best answers from a single model, with document search on the side.",warn:"Context 4096 only. If it fails to load, move the embedder to CPU (preset hybrid-main-helper style)."},
+{id:"cpu-tiny-trio",k:"cpu",n:"Tiny trio",ln:[["qwen","Qwen3 1.7B Q4","CPU 2 threads","1.1 + 0.4 KV"],["gemma","Gemma 3 1B Q4","CPU 2 threads","0.8 + 0.1 KV"],["embed","Nomic Embed Q8","CPU 2 threads","0.3"]],mem:"RAM ≈ 3 GB, VRAM 0",sp:"Qwen3 1.7B ~10–15 t/s, Gemma 1B ~20–25 t/s when all three are busy.",best:"A machine with the GPU busy (games, image generation) that still needs quick text help.",warn:"Small models make mistakes on anything long; keep tasks short and structured."},
+{id:"cpu-helper-pair",k:"cpu",n:"Helper pair",ln:[["helper","Qwen3 4B 2507 Q4","CPU 4 threads","2.5 + 1.2 KV"],["tiny","Llama 3.2 1B Q4","CPU 2 threads","0.8 + 0.1 KV"]],mem:"RAM ≈ 4.7 GB, VRAM 0",sp:"Helper ~8–10 t/s, tiny ~25 t/s while both work.",best:"Background jobs: summaries, titles, extraction, plus a tiny model for classification.",warn:"4 + 2 threads uses all 6 cores; the system itself will feel slower. Use 3 + 2 for comfort."},
+{id:"cpu-rag-desk",k:"cpu",n:"RAG desk",ln:[["embed","BGE-M3 Q8 (multilingual)","CPU 2 threads","0.6 + 0.2"],["answer","Qwen3 4B 2507 Q4","CPU 4 threads","2.5 + 1.2 KV"]],mem:"RAM ≈ 4.5 GB, VRAM 0",sp:"Embedding runs in bursts; answers ~8–10 t/s.",best:"Search your Hebrew, Spanish and English documents with the GPU free.",warn:"Prompt processing on CPU is slow for long retrieved passages; keep chunks short."},
+{id:"hybrid-main-helper",k:"hyb",n:"Main + helper",ln:[["main","Qwen3 14B Q4","GPU","9.0 + 1.0 KV"],["helper","Qwen3 4B 2507 Q4","CPU 5 threads","2.5 + 1.2 KV"]],mem:"VRAM ≈ 10.3 GB · RAM ≈ 3.7 GB",sp:"Main ~28 t/s; helper ~10–12 t/s while main generates.",best:"The pair you asked about: strong model for the real work, a free helper for side jobs.",warn:"Main context is 6144 to stay inside VRAM. The helper uses 5 of 6 cores."},
+{id:"hybrid-code-helper",k:"hyb",n:"Code + helper",ln:[["code","Qwen2.5-Coder 14B Q4","GPU","9.0 + 0.8 KV"],["helper","Llama 3.2 3B Q4","CPU 5 threads","2.0 + 0.9 KV"]],mem:"VRAM ≈ 10.1 GB · RAM ≈ 3 GB",sp:"Code ~27 t/s; helper ~12 t/s.",best:"Serious coding help while a small model writes commit messages, docs and explanations.",warn:"Coder context 4096 is short for big files; lower it only with the 7B."},
+{id:"hybrid-translator",k:"hyb",n:"Translator desk",ln:[["translate","Gemma 3 12B QAT","GPU","8.1 + 1.0 KV"],["quick","Gemma 3 1B Q4","CPU 4 threads","0.8 + 0.1 KV"]],mem:"VRAM ≈ 9.4 GB · RAM ≈ 1 GB",sp:"12B ~28 t/s; 1B ~25 t/s.",best:"Quality translation between Hebrew, Spanish and English, with a fast CPU model for quick drafts and short UI strings.",warn:"The 1B model is weak in Hebrew; use it only for short or Spanish/English text."},
+{id:"hybrid-vision-desk",k:"hyb",n:"Vision desk",ln:[["vision","Qwen2.5-VL 7B Q4 + mmproj","GPU","6.1 + 0.2 KV"],["helper","Qwen3 4B 2507 Q4","CPU 3 threads","2.5 + 1.2 KV"],["embed","BGE-M3 Q8","CPU 2 threads","0.8"]],mem:"VRAM ≈ 6.7 GB · RAM ≈ 4.5 GB",sp:"Vision ~42 t/s; helper ~7–9 t/s.",best:"Scan documents and screenshots, store them in a searchable index, and chat about the results.",warn:"Plenty of VRAM left (about 5 GB): you could raise the VL context to 8192."},
+{id:"hybrid-cockpit",k:"hyb",n:"Cockpit default",ln:[["chat","Qwen3 8B Q4","GPU","5.0 + 2.4 KV (16K)"],["background","Qwen3 4B 2507 Q4","CPU 4 threads","2.5 + 1.2 KV"],["embed","Nomic Embed Q8","CPU 1 thread","0.3"]],mem:"VRAM ≈ 7.7 GB · RAM ≈ 4 GB",sp:"Chat ~45 t/s with 16K context; background ~9 t/s.",best:"Suggested everyday setup for Cockpit: fast chat, a free background worker for chat titles, tags, notes and archive summaries, and local embeddings.",warn:"Leaves 4 GB of VRAM free, so a Whisper or image job can run beside it."},
+{id:"hybrid-two-plus-two",k:"hyb",n:"Two + two",ln:[["chat","Qwen3 8B Q4","GPU","5.0 + 1.2 KV"],["vision","Gemma 3 4B Q4","GPU","2.5 + 0.5 KV"],["background","Qwen3 1.7B Q4","CPU 3 threads","1.1 + 0.4 KV"],["embed","Nomic Embed Q8","CPU 2 threads","0.3"]],mem:"VRAM ≈ 9.8 GB · RAM ≈ 1.8 GB",sp:"Chat ~30 and vision ~55 when both generate; background ~12 t/s.",best:"Four jobs at once: chat, image questions, quick background text and search.",warn:"Many moving parts for a 6-core CPU; start with Cockpit default and add lanes later."}];
+const AVOID=["Qwen3 30B-A3B or Gemma 3 27B hybrid plus any other model: the big model already uses both the GPU and most of the CPU, so a second model slows everything.","Two 14B models on the GPU: 9 GB each, it does not fit.","Six or more CPU threads in total for CPU lanes: the desktop, Cockpit's PHP and the GPU server need cores too."];
+
+const TALK=[
+"Yes, with help. Models cannot call each other: each one is a server that answers requests. llm_duo.sh sits between two servers, takes what A said and sends it to B as a new request. That is how every multi-agent tool works, and Cockpit already does the same with its combos.",
+"relay: A answers, B post-processes (summarize, translate, rewrite). Good for GPU model + CPU helper.",
+"review: A answers, B points out mistakes, A rewrites. A small CPU reviewer can catch obvious errors of a big model, but it also misses subtle ones.",
+"chat: A and B talk for N rounds on a topic. Fun and useful for brainstorming; models tend to agree with each other, so give them different roles.",
+"Speed: each message waits for the previous one, so a duo is as slow as the sum of its parts. Run the fast model on CPU only for short messages."];
+
+const EX=[
+["Choosing a local server","scripts/agent_loop.sh resolve_local() reads supplier_slots.json (provider and base_url) and switches between Ollama style and OpenAI style.","A lane is just another OpenAI-style base URL."],
+["OpenAI-compatible adapter","engine/adapters/localai.json (port 8080). Its notes say llama.cpp server works unchanged, only the URL differs.","No new adapter code for GPU or CPU lanes."],
+["Two backends side by side","cockpit_app/dual_model.php with combos_core.php: Ollama + LocalAI slots, VRAM fit-check, parallel / sequential / judge modes.","The pipeline and judge logic already exists."],
+["Small-model guard","cockpit_app/ollama_guard.php: automatic tasks never load more than 4B (written for the 4 GB card).","Right rule for the CPU lane; too strict for a 12 GB GPU lane."],
+["Hardware probe","scripts/hardware_scan.sh reports VRAM from sysfs for AMD cards.","Can raise the guard ceiling to match 12 GB."],
+["Hard-coded Ollama address","127.0.0.1:11434 appears in notes.php, archive.php, generate.php, models.php and power_lib.php.","These must go through one helper before lanes can route work."],
+["Installer pattern","Installs/install_whisper.sh, install_piper.sh, install_stable_diffusion.sh, deps_manifest.sh.","Template for an install_llm_lanes.sh."],
+["Checks and tests","tests/*_test.sh and Installs/check_*.sh (translatable strings, theme readability, element ids).","The new UI has to pass these."]];
+
+const PL=[
+{t:"Try it by hand",g:"Prove the idea with no code change.",st:["Run scripts/llm_bench.sh on your models to get real tokens per second.","Start the hybrid-cockpit preset: scripts/llm_lanes.sh start hybrid-cockpit.","In Cockpit, set the Card 3 local server to the OpenAI style with base URL http://127.0.0.1:8080 and chat with the GPU lane.","Point the LocalAI side of the dual-model page at the CPU lane (port 8090) if its base URL is configurable; if not, that is the first small change."],f:"scripts/llm_lanes.sh, scripts/llm_bench.sh"},
+{t:"A lane list Cockpit can read",g:"One source of truth for which servers are running.",st:["llm_lanes.sh already writes lanes.json (name, device, port, base_url, model, context). Point LANES_JSON at cockpit_data/lanes.json.","Add cockpit_app/lanes_lib.php: read the file, check each lane's /health, return the lane for a role (interactive, background, embed).","Add a flag file cockpit_data/use_lanes, in the same style as use_native_loop, so the feature stays off until switched on."],f:"cockpit_app/lanes_lib.php (new), cockpit_data/lanes.json, cockpit_data/use_lanes"},
+{t:"Route work by role",g:"Chat uses the GPU lane, side jobs use the CPU lane.",st:["Add local_base(role) in lanes_lib.php. When use_lanes is off or no lane exists it returns the old Ollama address, so nothing changes by default.","Replace the hard-coded 127.0.0.1:11434 in notes.php, archive.php, generate.php, models.php and power_lib.php with local_base().","Background jobs (chat titles, tags, notes, archive summaries) ask for role background; chat and code ask for interactive; search asks for embed.","In agent_loop.sh resolve_local(), prefer the interactive lane when use_lanes is on."],f:"cockpit_app/notes.php, archive.php, generate.php, models.php, power_lib.php, scripts/agent_loop.sh"},
+{t:"Guard and fit-check from real hardware",g:"Limits that match a 12 GB card instead of a 4 GB one.",st:["Read VRAM from hardware_scan.sh. Keep the 4B automatic limit for the CPU lane; allow up to 8B for background work on the GPU lane.","In dual_model.php, base the fit-check on the lane's model file size, context and the preset budget shown on this page, not on a guess from the model name.","Show a clear message when a preset is too big for the free VRAM."],f:"cockpit_app/ollama_guard.php, cockpit_app/dual_model.php"},
+{t:"Pipelines from llm_duo",g:"Turn relay, review and chat into combo templates.",st:["Add three templates in combos_core.php: draft on the interactive lane then polish on the background lane (relay); answer then critique then revise (review); two roles for N rounds (chat).","Strip thinking blocks before passing text between steps, as llm_duo.sh does.","Keep the existing judge mode for choosing between two answers."],f:"cockpit_app/combos_core.php, cockpit_app/dual_model.php"},
+{t:"Lanes card in the Models page",g:"Start and stop presets from the app.",st:["A card with a preset menu, Start, Stop, and one row per lane showing name, device, model, port and a status word (ready, loading, dead). Status uses words and icons, never colour alone.","Start and Stop call llm_lanes.sh through the existing command whitelist (cmd.php) with only preset names from the list.","Add strings in English, then Hebrew and Spanish through Translation Studio. Run check_translatable.sh and check_theme_readability.sh."],f:"cockpit_app/models.php, cockpit_app/cmd.php, assets (UI)"},
+{t:"Measured speeds",g:"Replace estimates with numbers from this PC.",st:["Make llm_bench.sh also write cockpit_data/bench.json (model, mode, pp, tg).","Show measured tokens per second beside each lane and let the router prefer the faster lane for the same role."],f:"scripts/llm_bench.sh, cockpit_data/bench.json"},
+{t:"Tests and installer",g:"Make it safe to ship.",st:["tests/lanes_test.sh with a fake llama-server (a tiny HTTP server that answers /health and /v1/chat/completions), as used to test the scripts on this page.","Installs/install_llm_lanes.sh: checks for llama-server, creates the models folder, adds an entry to deps_manifest.sh.","Run the existing tests and Installs/check_*.sh before release."],f:"tests/lanes_test.sh, Installs/install_llm_lanes.sh, Installs/deps_manifest.sh"},
+{t:"Media lanes",g:"Speech and images beside the text lanes.",st:["Register Whisper, Piper and Stable Diffusion (already installable) as lanes with their own ports.","Add a rule: while an image job runs on the GPU, the chat lane is paused or the job waits, because both want the same VRAM."],f:"Installs/install_whisper.sh, install_piper.sh, install_stable_diffusion.sh, power_lib.php"}];
+const RK=["ROCm or Vulkan can misbehave with two GPU processes. Test with two GPU lanes before relying on them.","VRAM is shared with your desktop and two monitors (about 0.5 to 0.8 GB). The budgets here assume that.","CPU lanes compete with Cockpit's own PHP, tmux and the browser. Keep one core free.","llama-server has no password. Lanes listen on 127.0.0.1 only; Cockpit is built for one person on one machine and must not be exposed to the internet.","Model licences: Aya Expanse is non-commercial; check each model before using it in a product.","Auto-routing could send private text to a model you did not expect. Show the lane name in each answer."];
+const RB=["Delete cockpit_data/use_lanes: local_base() returns the Ollama address again.","llm_lanes.sh stop all releases every port and the VRAM.","No Cockpit file is changed in phase 1; phases 2 to 6 are each one small, separate change."];
+
+let cbKind="all";
+function gb(s){s=s.replace(/ KV/," GB KV");return /GB/.test(s)?s:s+" GB"}
+function renderExtra(t){
+ const x=TX[lang];
+ $("cbH").textContent=x.cbH;$("cbP").textContent=x.cbP;$("talkH").textContent=x.talkH;$("scH").textContent=x.scH;$("plH").textContent=x.plH;$("plP").textContent=x.plP;
+ // jump links under the intro
+ $("jump").innerHTML=["spH","cbH","scH","plH"].map((id,i)=>`<a class="jl" href="#${id}">${esc(x.nav[i])}</a>`).join("");
+ $("cbChips").innerHTML=[["all",t.all],["gpu",t.gpu],["cpu",t.cpu],["hyb",t.hyb]].map(a=>`<button type="button" data-ck="${a[0]}" aria-pressed="${a[0]===cbKind}">${a[1]}</button>`).join("");
+ const tag={gpu:t.gpu,cpu:t.cpu,hyb:t.hyb};
+ $("cbList").innerHTML=CB.filter(c=>cbKind==="all"||c.k===cbKind).map(c=>`<article class="card"><h2><span>${esc(c.n)}</span><span class="fit">${esc(tag[c.k])}</span></h2>
+ <dl><dt>${x.lanes}</dt><dd>${c.ln.map(l=>`<b>${esc(l[0])}</b>: ${esc(l[1])}<br><span class="mono">${esc(l[2])} · ${esc(gb(l[3]))}</span>`).join("<br>")}</dd>
+ <dt>${x.mem}</dt><dd class="mono">${esc(c.mem)}</dd><dt>${x.spd}</dt><dd>${esc(c.sp)}</dd><dt>${x.best}</dt><dd>${esc(c.best)}</dd><dt>${x.warn}</dt><dd>${esc(c.warn)}</dd>
+ <dt>${x.start}</dt><dd><code>scripts/llm_lanes.sh start ${c.id}</code></dd></dl></article>`).join("")
+ +`<article class="card"><h2><span>${lang==="he"?"שילובים שכדאי להימנע מהם":lang==="es"?"Combinaciones a evitar":"Combinations to avoid"}</span></h2><ul>${AVOID.map(a=>`<li>${esc(a)}</li>`).join("")}</ul></article>`;
+ $("talkP").innerHTML=TALK.map((s,i)=>`<p class="${i===0?"":"lead"}" style="margin:0">${esc(s)}</p>`).join("");
+ // plan
+ $("plan").innerHTML=`<h4 style="margin:6px 0 0">${x.exH}</h4><div class="scroll"><table><tr><th>Item</th><th>Where / what</th><th>Why it matters</th></tr>${EX.map(r=>"<tr>"+r.map(c=>`<td>${esc(c)}</td>`).join("")+"</tr>").join("")}</table></div>`
+ +PL.map((p,i)=>`<article class="card"><h2><span>${i}. ${esc(p.t)}</span></h2><dl><dt>${x.goal}</dt><dd>${esc(p.g)}</dd><dt>${x.steps}</dt><dd><ol style="margin:0;padding-inline-start:1.2em">${p.st.map(s=>`<li>${esc(s)}</li>`).join("")}</ol></dd><dt>${x.files}</dt><dd class="mono">${esc(p.f)}</dd></dl></article>`).join("")
+ +`<article class="card"><h2><span>${x.rkH}</span></h2><ul>${RK.map(s=>`<li>${esc(s)}</li>`).join("")}</ul></article><article class="card"><h2><span>${x.rbH}</span></h2><ul>${RB.map(s=>`<li>${esc(s)}</li>`).join("")}</ul></article>`;
+ renderScripts(x);
+}
+// embedded scripts, rendered once per language change so the Copy label follows the language
+const SCR=[["llm_lanes.sh","src_lanes","Start, stop and inspect the model combinations."],["llm_duo.sh","src_duo","Make two models work together (relay, review, chat)."],["llm_bench.sh","src_bench","Measure real tokens per second in GPU, hybrid and CPU modes."]];
+function renderScripts(x){
+ $("scripts").innerHTML=SCR.map(s=>{const txt=document.getElementById(s[1]).textContent.replace(/^\n/,"");const n=txt.split("\n").length;
+  return `<details><summary>scripts/${s[0]} · ${n} ${x.lines}</summary><p class="lead" style="margin:6px 0">${esc(s[2])}</p><button type="button" data-cp="${s[1]}">${x.copy}</button><div class="scroll" style="margin-top:8px"><pre id="pre_${s[1]}" style="margin:0;padding:10px;font-size:.78rem;line-height:1.4">${esc(txt)}</pre></div></details>`}).join("");
+}
+document.addEventListener("click",e=>{
+ const k=e.target.closest("[data-ck]");if(k){cbKind=k.dataset.ck;renderExtra(T[lang]);return}
+ const b=e.target.closest("[data-cp]");if(!b)return;
+ const id=b.dataset.cp,pre=document.getElementById("pre_"+id),x=TX[lang];
+ const txt=document.getElementById(id).textContent.replace(/^\n/,"");
+ const fallback=()=>{const r=document.createRange();r.selectNodeContents(pre);const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent=x.sel};
+ try{navigator.clipboard.writeText(txt).then(()=>{b.textContent=x.copied},fallback)}catch(err){fallback()}
+});
+
+lang=load("lang","en");$("lang").value=lang;
+document.documentElement.dataset.theme=load("theme","dark");
+render();renderExtra(T[lang]);
+</script>
+
